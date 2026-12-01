@@ -1,9 +1,10 @@
 from config.configuracoes import *
-from config.audios import *
+from config.audios import MUSICAS
 from random import choice
-from os import path
 
 # componentes
+from gerenciador_musicas import GerenciadorMusicas
+from botao_mudo import BotaoMudo
 from tela_fim_de_jogo import TelaFimDeJogo
 from feedback_texto import FeedbackTexto
 from tela_inicial import TelaInicial
@@ -36,11 +37,8 @@ class Main:
         self.feedback = FeedbackTexto()
 
         # musica de fundo
-        pygame.mixer.init()
-        caminho_musica = path.join(PATH_MUSICAS, MUSICA_TEMA)
-        pygame.mixer.music.load(caminho_musica)
-        pygame.mixer.music.set_volume(VOLUME)
-        pygame.mixer.music.play(-1)
+        self.gerenciador_musicas = GerenciadorMusicas(MUSICAS)
+        self.gerenciador_musicas.tocar("tema")
 
         # Criando a superfície do jogo
         self.janela = pygame.display.set_mode((LARGURA_JANELA, ALTURA_JANELA), pygame.RESIZABLE)
@@ -56,6 +54,12 @@ class Main:
         self.estado = 'menu'
         self.tela_inicial = TelaInicial(self.exibir_superficie, self.iniciar_jogo, self.rede, self.obter_pos_mouse)
         self.tela_fim = TelaFimDeJogo(self.exibir_superficie, ao_revanche=self.pedir_revanche, ao_voltar_inicio=self.pedir_voltar_inicio, obter_pos_mouse=self.obter_pos_mouse)
+        self.botao_mudo = BotaoMudo(
+            self.exibir_superficie,
+            ao_alternar=self.gerenciador_musicas.alternar_mudo,
+            esta_mutado=self.gerenciador_musicas.esta_mutado,
+            obter_pos_mouse=self.obter_pos_mouse,
+        )
 
         self._revanche_pedida = False
 
@@ -82,12 +86,12 @@ class Main:
         self.feedback.limpar()
 
         # Instancia Equipe 1
-        self.jogo1 = Jogo(self.get_proximas_pecas_1, self.atualiza_pontos_1, self.rede, offset_x=OFFSET_EQ1, equipe='EQUIPE_1', superficie=self.exibir_superficie)
+        self.jogo1 = Jogo(self.get_proximas_pecas_1, self.atualiza_pontos_1, self.rede, offset_x=OFFSET_EQ1, equipe='EQUIPE_1', superficie=self.exibir_superficie, gerenciador_musicas=self.gerenciador_musicas)
         self.pontuacao1 = Pontuacao(offset_x=OFFSET_EQ1, superficie=self.exibir_superficie)
         self.previa1 = Previa(offset_x=OFFSET_EQ1, superficie=self.exibir_superficie)
 
         # Instancia Equipe 2
-        self.jogo2 = Jogo(self.get_proximas_pecas_2, self.atualiza_pontos_2, self.rede, offset_x=OFFSET_EQ2, equipe='EQUIPE_2', superficie=self.exibir_superficie)
+        self.jogo2 = Jogo(self.get_proximas_pecas_2, self.atualiza_pontos_2, self.rede, offset_x=OFFSET_EQ2, equipe='EQUIPE_2', superficie=self.exibir_superficie, gerenciador_musicas=self.gerenciador_musicas)
         self.pontuacao2 = Pontuacao(offset_x=OFFSET_EQ2, superficie=self.exibir_superficie)
         self.previa2 = Previa(offset_x=OFFSET_EQ2, superficie=self.exibir_superficie)
 
@@ -245,13 +249,17 @@ class Main:
                     pygame.quit()
                     exit()
 
+                evento_traduzido = self._traduzir_evento_mouse(event)
+                if self.botao_mudo.tratar_evento(evento_traduzido):
+                    continue
+
                 if self.estado == 'menu':
-                    self.tela_inicial.tratar_evento(self._traduzir_evento_mouse(event))
+                    self.tela_inicial.tratar_evento(evento_traduzido)
                 elif self.estado == 'jogando':
                     if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                         self.estado = 'menu'
                 elif self.estado == 'fim_de_jogo':
-                    self.tela_fim.tratar_evento(self._traduzir_evento_mouse(event))
+                    self.tela_fim.tratar_evento(evento_traduzido)
 
             # Esvazia a fila de rede uma vez por quadro e despacha na ordem de chegada
             for msg in self.rede.coletar_mensagens():
@@ -298,6 +306,8 @@ class Main:
 
             elif self.estado == 'fim_de_jogo':
                 self.tela_fim.desenhar()
+
+            self.botao_mudo.desenhar()
 
             largura_janela, altura_janela = self.janela.get_size()
             if (largura_janela, altura_janela) != (LARGURA_JANELA, ALTURA_JANELA):

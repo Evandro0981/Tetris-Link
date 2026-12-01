@@ -1,13 +1,12 @@
-from config.audios import PATH_MUSICAS, SOM_LINHA_COMPLETADA
+from config.audios import MUSICAS
+from gerenciador_musicas import GerenciadorMusicas
 from temporizador import Temporizador
 from random import randint
 from config.configuracoes import *
-from os import path
 
 class Jogo:
-    def __init__(self, get_proxima_peca, atualiza_pontos, rede=None, offset_x=0, equipe='EQUIPE_1', superficie=None):
-        self.som_linha = pygame.mixer.Sound(path.join(PATH_MUSICAS, SOM_LINHA_COMPLETADA))
-        self.som_linha.set_volume(0.5)
+    def __init__(self, get_proxima_peca, atualiza_pontos, rede=None, offset_x=0, equipe='EQUIPE_1', superficie=None, gerenciador_musicas=None):
+        self.gerenciador_musicas = gerenciador_musicas or GerenciadorMusicas(MUSICAS)
 
         self.offset_x = offset_x
         self.equipe = equipe
@@ -189,8 +188,7 @@ class Jogo:
         if not linhas_para_apagar:
             return
 
-        if self.som_linha.get_num_channels() == 0:
-            self.som_linha.play()
+        self.gerenciador_musicas.tocar("linha_completada")
 
         for apagar_linha in linhas_para_apagar:
             for bloco in self.dados_campo[apagar_linha]:
