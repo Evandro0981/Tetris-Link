@@ -2,6 +2,7 @@ from config.configuracoes import MAX_BUFFER_MENSAGEM, CODIFICACAO
 import threading
 import socket
 import json
+import time
 
 
 class ClienteRede:
@@ -18,6 +19,7 @@ class ClienteRede:
     def conectar(self, ip, porta=5555):
         if self.conectado:
             return True
+
         self.cliente = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
             self.cliente.connect((ip, porta))

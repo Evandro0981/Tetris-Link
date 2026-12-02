@@ -26,7 +26,7 @@ TAMANHO_FONTE_FIM_JOGO = 48
 PATH_ICON_GAME = "img/icon.png"
 
 TEMPO_ESPERA_REVANCHE = 3000  # ms — tempo para outros jogadores clicarem
-TEMPO_ESPERA_INICIO_JOGO = 5000
+TEMPO_ESPERA_INICIO_JOGO = 10000
 
 # Largura de 1 conjunto completo (Jogo + Barra Lateral + Espaço)
 LARGURA_TABULEIRO_COMPLETO = LARGURA_JOGO + LARGURA_BARRA_LATERAL + ESPACAMENTO

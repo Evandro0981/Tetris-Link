@@ -22,26 +22,26 @@ fim_de_jogo = {
 def lidar_com_cliente(conn, endereco):
     print(f"[NOVA CONEXÃO] {endereco} conectado.")
     buffer = ""
-    
+
     while True:
         try:
             dados = conn.recv(MAX_BUFFER_MENSAGEM).decode(CODIFICACAO)
-            
+
             if not dados:
                 break
 
             buffer += dados
-            
+
             while '\n' in buffer:
                 linha, buffer = buffer.split('\n', 1)
                 linha = linha.strip()
-                
+
                 if not linha:
                     continue
 
                 try:
                     msg = json.loads(linha)
-                
+
                 except json.JSONDecodeError:
                     continue
 
@@ -51,7 +51,7 @@ def lidar_com_cliente(conn, endereco):
                     if tipo == "FIM_JOGO_REPORT":
                         equipe = msg.get("equipe")
                         fim_de_jogo["pontos"][equipe] = msg.get("pontos", 0)
-                        
+
                         if all(v is not None for v in fim_de_jogo["pontos"].values()):
                             enviar_para_todos(json.dumps({
                                 "tipo": "RESULTADO_FINAL",
@@ -61,7 +61,7 @@ def lidar_com_cliente(conn, endereco):
 
                     elif tipo == "PEDIR_REVANCHE":
                         fim_de_jogo["revanche"].add(msg.get("id"))
-                        
+
                         enviar_para_todos(json.dumps({
                             "tipo": "ESPERA_REVANCHE",
                             "confirmados": len(fim_de_jogo["revanche"]),
@@ -81,14 +81,14 @@ def lidar_com_cliente(conn, endereco):
                 if tipo == "GRID_SYNC":
                     equipe = msg.get("equipe")
                     id_peca = msg.get("id_peca", 0)
-                    
+
                     if id_peca > ultimo_id_peca.get(equipe, 0):
                         ultimo_id_peca[equipe] = id_peca
-                        
+
                         enviar_para_todos(json.dumps({
                             "tipo": "NOVA_PECA",
                             "equipe": equipe,
-                            "peca": random.choice(TETROMINOS[0])
+                            "peca": random.choice(list(TETROMINOS.keys()))
                         }) + '\n')
 
         except Exception as e:
@@ -141,8 +141,8 @@ def _iniciar_partida():
 
     atribuicoes = [papeis_eq1[0], papeis_eq1[1], papeis_eq2[0], papeis_eq2[1]]
 
-    pecas_iniciais_eq1 = [random.choice(TETROMINOS[0]) for _ in range(TOTAL_PECAS_SORTEADAS)]
-    pecas_iniciais_eq2 = [random.choice(TETROMINOS[0]) for _ in range(TOTAL_PECAS_SORTEADAS)]
+    pecas_iniciais_eq1 = [random.choice(list(TETROMINOS.keys())) for _ in range(TOTAL_PECAS_SORTEADAS)]
+    pecas_iniciais_eq2 = [random.choice(list(TETROMINOS.keys())) for _ in range(TOTAL_PECAS_SORTEADAS)]
 
     for idx, cliente_conn in enumerate(list(clientes)):
         msg_inicio = json.dumps({
