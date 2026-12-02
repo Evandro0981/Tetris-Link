@@ -1,5 +1,5 @@
 from config.configuracoes import *
-from config.audios import MUSICAS
+from config.audios import MUSICAS, MUSICA_TEMA
 from random import choice
 
 # componentes
@@ -21,7 +21,7 @@ sys.stdout.reconfigure(encoding='utf-8')
 
 if sys.platform == "win32":
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
-        "MeuJogo.Tetris.2vs2"
+        APP_USER_MODEL_ID
     )
 
 class Main:
@@ -38,20 +38,20 @@ class Main:
 
         # musica de fundo
         self.gerenciador_musicas = GerenciadorMusicas(MUSICAS)
-        self.gerenciador_musicas.tocar("tema")
+        self.gerenciador_musicas.tocar(MUSICA_TEMA)
 
         # Criando a superfície do jogo
         self.janela = pygame.display.set_mode((LARGURA_JANELA, ALTURA_JANELA), pygame.RESIZABLE)
         self.exibir_superficie = pygame.Surface((LARGURA_JANELA, ALTURA_JANELA))
         self.relogio = pygame.time.Clock()
-        pygame.display.set_caption('Tetris - 2vs2 Co-op Multiplayer')
-        self.fonte_status = pygame.font.SysFont(["segoeuisymbol", "dejavusans", "arial", ""], TAMANHO_FONTE_INFORMACOES, bold=True)
+        pygame.display.set_caption(TITULO_JANELA)
+        self.fonte_status = pygame.font.SysFont(FONTES_SISTEMA, TAMANHO_FONTE_INFORMACOES, bold=True)
 
         # Conexão de Rede
         self.rede = ClienteRede()
 
         # Estado do jogo ('menu' ou 'jogando')
-        self.estado = 'menu'
+        self.estado = ESTADO_MENU
         self.tela_inicial = TelaInicial(self.exibir_superficie, self.iniciar_jogo, self.rede, self.obter_pos_mouse)
         self.tela_fim = TelaFimDeJogo(self.exibir_superficie, ao_revanche=self.pedir_revanche, ao_voltar_inicio=self.pedir_voltar_inicio, obter_pos_mouse=self.obter_pos_mouse)
         self.botao_mudo = BotaoMudo(
@@ -86,23 +86,23 @@ class Main:
         self.feedback.limpar()
 
         # Instancia Equipe 1
-        self.jogo1 = Jogo(self.get_proximas_pecas_1, self.atualiza_pontos_1, self.rede, offset_x=OFFSET_EQ1, equipe='EQUIPE_1', superficie=self.exibir_superficie, gerenciador_musicas=self.gerenciador_musicas)
+        self.jogo1 = Jogo(self.get_proximas_pecas_1, self.atualiza_pontos_1, self.rede, offset_x=OFFSET_EQ1, equipe=EQUIPE_1, superficie=self.exibir_superficie, gerenciador_musicas=self.gerenciador_musicas)
         self.pontuacao1 = Pontuacao(offset_x=OFFSET_EQ1, superficie=self.exibir_superficie)
         self.previa1 = Previa(offset_x=OFFSET_EQ1, superficie=self.exibir_superficie)
 
         # Instancia Equipe 2
-        self.jogo2 = Jogo(self.get_proximas_pecas_2, self.atualiza_pontos_2, self.rede, offset_x=OFFSET_EQ2, equipe='EQUIPE_2', superficie=self.exibir_superficie, gerenciador_musicas=self.gerenciador_musicas)
+        self.jogo2 = Jogo(self.get_proximas_pecas_2, self.atualiza_pontos_2, self.rede, offset_x=OFFSET_EQ2, equipe=EQUIPE_2, superficie=self.exibir_superficie, gerenciador_musicas=self.gerenciador_musicas)
         self.pontuacao2 = Pontuacao(offset_x=OFFSET_EQ2, superficie=self.exibir_superficie)
         self.previa2 = Previa(offset_x=OFFSET_EQ2, superficie=self.exibir_superficie)
 
-        self.estado = 'jogando'
+        self.estado = ESTADO_JOGANDO
 
         # Tempo de espera ate começar o jogo.
         self.inicio_partida_ms = pygame.time.get_ticks() + TEMPO_ESPERA_INICIO_JOGO
 
     def enviar_linha_ataque(self, equipe_atacante, quantidade=1):
-        equipe_alvo = 'EQUIPE_2' if equipe_atacante == 'EQUIPE_1' else 'EQUIPE_1'
-        jogo_alvo = self.jogo2 if equipe_alvo == 'EQUIPE_2' else self.jogo1
+        equipe_alvo = EQUIPE_2 if equipe_atacante == EQUIPE_1 else EQUIPE_1
+        jogo_alvo = self.jogo2 if equipe_alvo == EQUIPE_2 else self.jogo1
         if not jogo_alvo or jogo_alvo.fim_de_jogo:
             return
 
@@ -114,7 +114,7 @@ class Main:
             })
         else:
             for _ in range(quantidade):
-                jogo_alvo.adicionar_linha_ataque(2)
+                jogo_alvo.adicionar_linha_ataque(BURACOS_LINHA_ATAQUE_LOCAL)
 
     def atualiza_pontos_1(self, linhas, pontos, level):
         ''' Atualiza a pontuação atual da equipe 1 '''
@@ -123,7 +123,7 @@ class Main:
             if novas_linhas > 0:
                 self.disparar_feedback_linhas(1, novas_linhas)
                 if self.jogo1 and self.jogo1.sou_autoridade():
-                    self.enviar_linha_ataque('EQUIPE_1', quantidade=1)
+                    self.enviar_linha_ataque(EQUIPE_1, quantidade=1)
             self.pontuacao1.linhas = linhas
             self.pontuacao1.pontos = pontos
             self.pontuacao1.level = level
@@ -135,7 +135,7 @@ class Main:
             if novas_linhas > 0:
                 self.disparar_feedback_linhas(2, novas_linhas)
                 if self.jogo2 and self.jogo2.sou_autoridade():
-                    self.enviar_linha_ataque('EQUIPE_2', quantidade=1)
+                    self.enviar_linha_ataque(EQUIPE_2, quantidade=1)
             self.pontuacao2.linhas = linhas
             self.pontuacao2.pontos = pontos
             self.pontuacao2.level = level
@@ -158,12 +158,12 @@ class Main:
 
         if tipo == "RESULTADO_FINAL":
             self.tela_fim.definir_resultado(msg.get("pontos_eq1", 0), msg.get("pontos_eq2", 0))
-            self.estado = 'fim_de_jogo'
+            self.estado = ESTADO_FIM_DE_JOGO
             self._revanche_pedida = False
             return
 
         if tipo == "ESPERA_REVANCHE":
-            self.tela_fim.definir_espera_revanche(msg.get("confirmados", 0), msg.get("total", 4))
+            self.tela_fim.definir_espera_revanche(msg.get("confirmados", 0), msg.get("total", MAX_JOGADORES_MULTIPLAYER))
             return
 
         if tipo == "VOLTAR_INICIO_FORCADO":
@@ -178,14 +178,14 @@ class Main:
         equipe = msg.get("equipe")
 
         if tipo == "NOVA_PECA":
-            if equipe == "EQUIPE_1":
+            if equipe == EQUIPE_1:
                 self.proximas_pecas1.append(msg.get("peca"))
-            elif equipe == "EQUIPE_2":
+            elif equipe == EQUIPE_2:
                 self.proximas_pecas2.append(msg.get("peca"))
             return
 
         # ACAO / GRID_SYNC / FIM_JOGO vão para o tabuleiro da equipe correspondente
-        jogo = {"EQUIPE_1": self.jogo1, "EQUIPE_2": self.jogo2}.get(equipe)
+        jogo = {EQUIPE_1: self.jogo1, EQUIPE_2: self.jogo2}.get(equipe)
         if jogo:
             jogo.receber_mensagem(msg)
 
@@ -193,20 +193,20 @@ class Main:
         papel = self.rede.papel if (self.rede and self.rede.conectado) else None
         minha_equipe = None
         if papel:
-            minha_equipe = 'EQUIPE_1' if papel.startswith('EQUIPE_1') else 'EQUIPE_2'
+            minha_equipe = EQUIPE_1 if papel.startswith(EQUIPE_1) else EQUIPE_2
 
         largura_bloco = LARGURA_JOGO + ESPACAMENTO + LARGURA_BARRA_LATERAL
 
         # Títulos centralizados no topo de cada tabuleiro
-        for equipe, offset in (('EQUIPE_1', OFFSET_EQ1), ('EQUIPE_2', OFFSET_EQ2)):
+        for equipe, offset in ((EQUIPE_1, OFFSET_EQ1), (EQUIPE_2, OFFSET_EQ2)):
             numero = equipe[-1]
             if minha_equipe is None:
-                texto, cor = f"EQUIPE {numero}", (255, 255, 255)
+                texto, cor = f"EQUIPE {numero}", BRANCO
             elif equipe == minha_equipe:
                 numero_minha_equipe = numero
-                texto, cor = f"EQUIPE {numero} (SUA)", (0, 255, 255)
+                texto, cor = f"EQUIPE {numero} (SUA)", CIANO_NEON
             else:
-                texto, cor = f"EQUIPE {numero} (ADVERSÁRIA)", (255, 100, 100)
+                texto, cor = f"EQUIPE {numero} (ADVERSÁRIA)", COR_EQUIPE_ADVERSARIA
 
             surf = self.fonte_status.render(texto, True, cor)
             centro_x = ESPACAMENTO + offset + largura_bloco // 2
@@ -218,7 +218,7 @@ class Main:
             texto_funcao = f"SUA FUNÇÃO: {funcao} DA EQUIPE {numero_minha_equipe}"
         else:
             texto_funcao = TEXTO_FUNCAO_EQUIPES_OFFLINE
-        surf_status = self.fonte_status.render(texto_funcao, True, (255, 255, 0))
+        surf_status = self.fonte_status.render(texto_funcao, True, AMARELO_VIVO)
         self.exibir_superficie.blit(
             surf_status, surf_status.get_rect(center=(LARGURA_JANELA // 2, ALTURA_JANELA - ESPACAMENTO // 2)))
 
@@ -253,12 +253,12 @@ class Main:
                 if self.botao_mudo.tratar_evento(evento_traduzido):
                     continue
 
-                if self.estado == 'menu':
+                if self.estado == ESTADO_MENU:
                     self.tela_inicial.tratar_evento(evento_traduzido)
-                elif self.estado == 'jogando':
+                elif self.estado == ESTADO_JOGANDO:
                     if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-                        self.estado = 'menu'
-                elif self.estado == 'fim_de_jogo':
+                        self.estado = ESTADO_MENU
+                elif self.estado == ESTADO_FIM_DE_JOGO:
                     self.tela_fim.tratar_evento(evento_traduzido)
 
             # Esvazia a fila de rede uma vez por quadro e despacha na ordem de chegada
@@ -273,17 +273,17 @@ class Main:
             )
 
             # Detecta fim de jogo local (offline)
-            if (self.estado == 'jogando' and not self.rede.conectado
+            if (self.estado == ESTADO_JOGANDO and not self.rede.conectado
                     and self.jogo1 and self.jogo2
                     and self.jogo1.fim_de_jogo and self.jogo2.fim_de_jogo):
                 self.tela_fim.definir_resultado(self.jogo1.pontos_atuais, self.jogo2.pontos_atuais)
-                self.estado = 'fim_de_jogo'
+                self.estado = ESTADO_FIM_DE_JOGO
                 self._revanche_pedida = False
                 
-            if self.estado == 'menu':
+            if self.estado == ESTADO_MENU:
                 self.tela_inicial.desenhar()
 
-            elif self.estado == 'jogando':
+            elif self.estado == ESTADO_JOGANDO:
                 self.desenhar_cabecalhos()
 
                 agora = pygame.time.get_ticks()
@@ -304,7 +304,7 @@ class Main:
                     # Desenha os feedbacks flutuantes por cima de ambos os tabuleiros
                     self.feedback.executar(self.exibir_superficie)
 
-            elif self.estado == 'fim_de_jogo':
+            elif self.estado == ESTADO_FIM_DE_JOGO:
                 self.tela_fim.desenhar()
 
             self.botao_mudo.desenhar()
@@ -317,17 +317,18 @@ class Main:
                 pygame.draw.rect(
                     self.janela,
                     BRANCO,
-                    (offset_x - 2, offset_y - 2, LARGURA_JANELA + 4, ALTURA_JANELA + 4),
-                    2
+                    (offset_x - BORDA_JANELA_MAXIMIZADA, offset_y - BORDA_JANELA_MAXIMIZADA,
+                     LARGURA_JANELA + BORDA_JANELA_MAXIMIZADA * 2, ALTURA_JANELA + BORDA_JANELA_MAXIMIZADA * 2),
+                    BORDA_JANELA_MAXIMIZADA
                 )
             else:
                 self.janela.blit(self.exibir_superficie, (0, 0))
 
             pygame.display.update()
-            self.relogio.tick(60)
+            self.relogio.tick(FPS)
 
     def exibir_contangem_inicio(self, agora):
-        segudos_restantes = ((self.inicio_partida_ms - agora) // 1000) + 1
+        segudos_restantes = ((self.inicio_partida_ms - agora) // MS_POR_SEGUNDO) + 1
         fonte_contagem = pygame.font.Font(None, TAMANHO_FONTE_CONTAGEM)
         superficie_contagem = fonte_contagem.render(str(segudos_restantes), True, AMARELO)
         retangulo_contagem = superficie_contagem.get_rect(center=(LARGURA_JANELA // 2, ALTURA_JANELA // 2))
@@ -354,7 +355,7 @@ class Main:
 
 
     def voltar_ao_menu(self):
-        self.estado = 'menu'
+        self.estado = ESTADO_MENU
         self._revanche_pedida = False
         self.tela_fim.cancelar_espera_revanche()
         self.jogo1 = None
@@ -366,13 +367,7 @@ class Main:
         self.feedback.limpar()
 
     def disparar_feedback_linhas(self, equipe_num, numero_linhas):
-        mensagens = {
-            1: ('LINHA COMPLETA!', AMARELO),
-            2: ('LINHA DUPLA!', CIANO),
-            3: ('LINHA TRIPLA!', LARANJA),
-            4: ('TETRIS!', VERDE)
-        }
-        texto, cor = mensagens.get(numero_linhas, (f'+{numero_linhas} LINHAS!', AMARELO))
+        texto, cor = FEEDBACK_LINHAS.get(numero_linhas, (f'+{numero_linhas} LINHAS!', AMARELO))
         posicao = CENTRO_JOGO_EQ1 if equipe_num == 1 else CENTRO_JOGO_EQ2
         self.feedback.criar_feedback(texto, posicao=posicao, cor=cor)
 

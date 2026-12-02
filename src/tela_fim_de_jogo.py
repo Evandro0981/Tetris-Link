@@ -1,3 +1,4 @@
+from config.configuracoes import *
 from config.cores import *
 import pygame
 
@@ -8,11 +9,11 @@ class TelaFimDeJogo:
         self.ao_voltar_inicio = ao_voltar_inicio
         self.obter_pos_mouse = obter_pos_mouse
 
-        self.fonte_titulo = pygame.font.Font(None, 64)
-        self.fonte_vencedor = pygame.font.Font(None, 44)
-        self.fonte_equipe = pygame.font.Font(None, 32)
-        self.fonte_pontos = pygame.font.Font(None, 56)
-        self.fonte = pygame.font.Font(None, 28)
+        self.fonte_titulo = pygame.font.Font(None, TAMANHO_FONTE_TITULO_FIM)
+        self.fonte_vencedor = pygame.font.Font(None, TAMANHO_FONTE_VENCEDOR_FIM)
+        self.fonte_equipe = pygame.font.Font(None, TAMANHO_FONTE_EQUIPE_FIM)
+        self.fonte_pontos = pygame.font.Font(None, TAMANHO_FONTE_PONTOS_FIM)
+        self.fonte = pygame.font.Font(None, TAMANHO_FONTE_PADRAO_FIM)
 
         self.pontos = {'Equipe 1': 0, 'Equipe 2': 0}
         self.vencedor = None
@@ -24,16 +25,16 @@ class TelaFimDeJogo:
         self.texto_espera = ""
 
         largura = self.superficie.get_width()
-        largura_botao = 240
+        largura_botao = LARGURA_BOTAO_FIM
         pos_x = (largura - largura_botao) // 2
-        self.rect_botao_revanche = pygame.Rect(pos_x, 560, largura_botao, 50)
-        self.rect_botao_voltar = pygame.Rect(pos_x, 630, largura_botao, 50)
+        self.rect_botao_revanche = pygame.Rect(pos_x, Y_BOTAO_REVANCHE, largura_botao, ALTURA_BOTAO_FIM)
+        self.rect_botao_voltar = pygame.Rect(pos_x, Y_BOTAO_VOLTAR, largura_botao, ALTURA_BOTAO_FIM)
 
-        largura_cartao, altura_cartao, espaco = 260, 200, 40
+        largura_cartao, altura_cartao, espaco = LARGURA_CARTAO_FIM, ALTURA_CARTAO_FIM, ESPACO_CARTOES_FIM
         x_inicial = (largura - (largura_cartao * 2 + espaco)) // 2
         self.rects_cartoes = {
-            'Equipe 1': pygame.Rect(x_inicial, 270, largura_cartao, altura_cartao),
-            'Equipe 2': pygame.Rect(x_inicial + largura_cartao + espaco, 270, largura_cartao, altura_cartao),
+            'Equipe 1': pygame.Rect(x_inicial, Y_CARTOES_FIM, largura_cartao, altura_cartao),
+            'Equipe 2': pygame.Rect(x_inicial + largura_cartao + espaco, Y_CARTOES_FIM, largura_cartao, altura_cartao),
         }
 
     # ------------------------------------------------------------------
@@ -86,40 +87,41 @@ class TelaFimDeJogo:
 
     def desenhar_botao(self, rect, texto, ativo=True):
         if not ativo:
-            cor = (30, 30, 30)
-            cor_texto = (120, 120, 120)
+            cor = CINZA_BOTAO_DESABILITADO
+            cor_texto = CINZA_TEXTO_DESABILITADO
         else:
             cor = CINZA_HOVER if rect.collidepoint(self.obter_pos_mouse()) else CINZA_BOTAO
             cor_texto = BRANCO
         pygame.draw.rect(self.superficie, cor, rect)
-        pygame.draw.rect(self.superficie, BRANCO, rect, 2)
+        pygame.draw.rect(self.superficie, BRANCO, rect, ESPESSURA_BORDA_BOTAO)
         self.desenhar_texto_centralizado(texto, self.fonte, cor_texto, rect.center)
 
     def desenhar(self):
         centro_x = self.superficie.get_width() // 2
 
-        self.desenhar_texto_centralizado('FIM DE JOGO', self.fonte_titulo, BRANCO, (centro_x, 150))
+        self.desenhar_texto_centralizado(TEXTO_FIM_JOGO, self.fonte_titulo, BRANCO, (centro_x, 150))
         if self.vencedor:
             self.desenhar_texto_centralizado(f'{self.vencedor} venceu!', self.fonte_vencedor, DOURADO, (centro_x, 215))
         else:
-            self.desenhar_texto_centralizado('Empate!', self.fonte_vencedor, DOURADO, (centro_x, 215))
+            self.desenhar_texto_centralizado(TEXTO_EMPATE, self.fonte_vencedor, DOURADO, (centro_x, 215))
 
         for nome, rect in self.rects_cartoes.items():
             eh_vencedor = (nome == self.vencedor)
             pygame.draw.rect(self.superficie, COR_FUNDO, rect)
             pygame.draw.rect(self.superficie, DOURADO if eh_vencedor else BRANCO,
-                             rect, 4 if eh_vencedor else 2, 2)
+                             rect, ESPESSURA_BORDA_CARTAO_VENCEDOR if eh_vencedor else ESPESSURA_BORDA_CARTAO_NORMAL,
+                             RAIO_BORDA_CARTAO_FIM)
             self.desenhar_texto_centralizado(nome, self.fonte_equipe, BRANCO, (rect.centerx, rect.y + 45))
             self.desenhar_texto_centralizado(str(self.pontos[nome]), self.fonte_pontos,
                                              DOURADO if eh_vencedor else BRANCO, (rect.centerx, rect.y + 105))
-            self.desenhar_texto_centralizado('pontos', self.fonte, (220, 220, 220), (rect.centerx, rect.y + 150))
+            self.desenhar_texto_centralizado(TEXTO_PONTOS_SUFFIX, self.fonte, CINZA_CLARO, (rect.centerx, rect.y + 150))
 
         # Botão de revanche desabilitado SÓ se EU já cliquei
-        self.desenhar_botao(self.rect_botao_revanche, 'REVANCHE',
+        self.desenhar_botao(self.rect_botao_revanche, TEXTO_BOTAO_REVANCHE,
                             ativo=not self.ja_cliquei_revanche)
-        self.desenhar_botao(self.rect_botao_voltar, 'VOLTAR AO INÍCIO', ativo=True)
+        self.desenhar_botao(self.rect_botao_voltar, TEXTO_BOTAO_VOLTAR_INICIO, ativo=True)
 
         # Contador visível para TODOS enquanto a espera estiver em andamento
         if self.texto_espera:
-            s = self.fonte.render(self.texto_espera, True, (255, 255, 0))
-            self.superficie.blit(s, s.get_rect(center=(centro_x, 720)))
+            s = self.fonte.render(self.texto_espera, True, AMARELO_VIVO)
+            self.superficie.blit(s, s.get_rect(center=(centro_x, Y_TEXTO_ESPERA_FIM)))

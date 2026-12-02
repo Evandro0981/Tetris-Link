@@ -6,6 +6,7 @@
     páginas (quebrando as seções que não cabem) e de desenhá-las.
 '''
 
+from config.configuracoes import *
 from config.tutorial import SECOES_TUTORIAL
 from config.cores import *
 from os import path
@@ -15,14 +16,14 @@ def _achar_arquivo(*partes):
     '''Procura um arquivo do jogo, mesmo que o programa seja aberto de outra pasta.'''
     candidatos = [
         path.join(*partes),
-        path.join('src', *partes),
+        path.join(PASTA_SRC, *partes),
         path.join(path.dirname(__file__), *partes),
     ]
     return next((c for c in candidatos if path.exists(c)), None)
 
 
 def _carregar_fonte(tamanho, padrao=False):
-    caminho = None if padrao else _achar_arquivo('graficos', 'Russo_One.ttf')
+    caminho = None if padrao else _achar_arquivo(PASTA_GRAFICOS, ARQUIVO_FONTE_PADRAO)
     try:
         return pygame.font.Font(caminho, tamanho)
     except Exception:
@@ -54,8 +55,8 @@ class TelaComoJogar:
         altura_tela = superficie.get_height()
 
         # Card central
-        largura_card = min(1060, largura_tela - 60)
-        altura_card = min(790, altura_tela - 40)
+        largura_card = min(LARGURA_MAX_CARD_TUTORIAL, largura_tela - MARGEM_TELA_CARD_X)
+        altura_card = min(ALTURA_MAX_CARD_TUTORIAL, altura_tela - MARGEM_TELA_CARD_Y)
         self.rect_card = pygame.Rect(
             (largura_tela - largura_card) // 2,
             (altura_tela - altura_card) // 2,
@@ -75,16 +76,16 @@ class TelaComoJogar:
         # Logo no topo do card
         self.logo = None
         if img_logo is not None:
-            largura_logo = 300
+            largura_logo = LARGURA_LOGO_TUTORIAL
             altura_logo = int(largura_logo * img_logo.get_height() / img_logo.get_width())
             self.logo = pygame.transform.smoothscale(img_logo, (largura_logo, altura_logo))
-        altura_logo = self.logo.get_height() if self.logo else 40
+        altura_logo = self.logo.get_height() if self.logo else ALTURA_LOGO_TUTORIAL_FALLBACK
 
         # Áreas do card
         self.y_logo = self.rect_card.y + 16
         self.y_titulo = self.y_logo + altura_logo + 22
         self.y_separador = self.y_titulo + 24
-        margem = 48
+        margem = MARGEM_CONTEUDO_TUTORIAL
         self.rect_conteudo = pygame.Rect(
             self.rect_card.x + margem,
             self.y_separador + 16,
@@ -94,19 +95,19 @@ class TelaComoJogar:
 
         # Botões de navegação
         y_botoes = self.rect_card.bottom - 66
-        largura_botao = 200
-        self.rect_anterior = pygame.Rect(self.rect_card.x + margem, y_botoes, largura_botao, 46)
-        self.rect_voltar = pygame.Rect(self.rect_card.centerx - largura_botao // 2, y_botoes, largura_botao, 46)
-        self.rect_proxima = pygame.Rect(self.rect_card.right - margem - largura_botao, y_botoes, largura_botao, 46)
+        largura_botao = LARGURA_BOTAO_TUTORIAL
+        self.rect_anterior = pygame.Rect(self.rect_card.x + margem, y_botoes, largura_botao, ALTURA_BOTAO_TUTORIAL)
+        self.rect_voltar = pygame.Rect(self.rect_card.centerx - largura_botao // 2, y_botoes, largura_botao, ALTURA_BOTAO_TUTORIAL)
+        self.rect_proxima = pygame.Rect(self.rect_card.right - margem - largura_botao, y_botoes, largura_botao, ALTURA_BOTAO_TUTORIAL)
 
         # Imagens das peças, exibidas lado a lado na seção 1
         self.imagens_pecas = []
-        for letra in 'IOTSZJL':
-            caminho = _achar_arquivo('graficos', f'{letra}.png')
+        for letra in PECAS_TUTORIAL:
+            caminho = _achar_arquivo(PASTA_GRAFICOS, f'{letra}{EXTENSAO_IMAGEM_PECA}')
             if caminho:
                 try:
                     img = pygame.image.load(caminho)
-                    tamanho = (int(img.get_width() * 0.6), int(img.get_height() * 0.6))
+                    tamanho = (int(img.get_width() * ESCALA_PECA_TUTORIAL), int(img.get_height() * ESCALA_PECA_TUTORIAL))
                     self.imagens_pecas.append(pygame.transform.smoothscale(img, tamanho))
                 except Exception:
                     pass
@@ -226,7 +227,7 @@ class TelaComoJogar:
         '''Imagens de todas as peças lado a lado, centralizadas e alinhadas pela base.'''
         if not self.imagens_pecas:
             return []
-        espaco = 40
+        espaco = ESPACO_PECAS_TUTORIAL
         largura_total = sum(img.get_width() for img in self.imagens_pecas) + espaco * (len(self.imagens_pecas) - 1)
         altura = max(img.get_height() for img in self.imagens_pecas)
         x = (self.rect_conteudo.width - largura_total) // 2
@@ -234,7 +235,7 @@ class TelaComoJogar:
         for img in self.imagens_pecas:
             ops.append(('img', img, x, altura - img.get_height()))
             x += img.get_width() + espaco
-        return [self._pedaco(altura, ops, 20)]
+        return [self._pedaco(altura, ops, ESPACO_APOS_PECAS_TUTORIAL)]
 
     def _montar_paginas(self):
         altura_max = self.rect_conteudo.height
@@ -299,16 +300,16 @@ class TelaComoJogar:
         card = self.rect_card
 
         # Card com relevo
-        relevo = pygame.Rect(card.x, card.y + 6, card.width, card.height)
-        pygame.draw.rect(self.superficie, COR_RELEVO, relevo, border_radius=8)
-        pygame.draw.rect(self.superficie, CINZA_BOTAO, card, border_radius=8)
-        pygame.draw.rect(self.superficie, BRANCO, card, width=2, border_radius=8)
+        relevo = pygame.Rect(card.x, card.y + PROFUNDIDADE_CARD_TUTORIAL, card.width, card.height)
+        pygame.draw.rect(self.superficie, COR_RELEVO, relevo, border_radius=RAIO_BORDA_CARD_TUTORIAL)
+        pygame.draw.rect(self.superficie, CINZA_BOTAO, card, border_radius=RAIO_BORDA_CARD_TUTORIAL)
+        pygame.draw.rect(self.superficie, BRANCO, card, width=ESPESSURA_BORDA_BOTAO, border_radius=RAIO_BORDA_CARD_TUTORIAL)
 
         # Logo (ou o nome do jogo, se a imagem não existir)
         if self.logo:
             self.superficie.blit(self.logo, self.logo.get_rect(midtop=(card.centerx, self.y_logo)))
         else:
-            nome = self.fonte_titulo.render('TETRA-LINK', True, BRANCO)
+            nome = self.fonte_titulo.render(NOME_JOGO, True, BRANCO)
             self.superficie.blit(nome, nome.get_rect(midtop=(card.centerx, self.y_logo)))
 
         # Título da página e numeração
@@ -336,9 +337,9 @@ class TelaComoJogar:
         # Botões de navegação
         tem_anterior = self.pagina_atual > 0
         tem_proxima = self.pagina_atual < len(self.paginas) - 1
-        hover_anterior = self.desenhar_botao(self.rect_anterior, '< ANTERIOR', tem_anterior)
-        hover_voltar = self.desenhar_botao(self.rect_voltar, 'VOLTAR')
-        hover_proxima = self.desenhar_botao(self.rect_proxima, 'PRÓXIMA >', tem_proxima)
+        hover_anterior = self.desenhar_botao(self.rect_anterior, TEXTO_BOTAO_ANTERIOR, tem_anterior)
+        hover_voltar = self.desenhar_botao(self.rect_voltar, TEXTO_BOTAO_VOLTAR)
+        hover_proxima = self.desenhar_botao(self.rect_proxima, TEXTO_BOTAO_PROXIMA, tem_proxima)
 
         try:
             if hover_anterior or hover_voltar or hover_proxima:

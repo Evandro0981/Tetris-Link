@@ -14,37 +14,37 @@ class TelaInicial:
 
         # Fontes do jogo
         caminhos_fonte = [
-            path.join('graficos', 'Russo_One.ttf'),
-            path.join('src', 'graficos', 'Russo_One.ttf'),
-            path.join(path.dirname(__file__), 'graficos', 'Russo_One.ttf'),
-            path.join(path.dirname(__file__), '..', 'graficos', 'Russo_One.ttf'),
+            path.join(PASTA_GRAFICOS, ARQUIVO_FONTE_PADRAO),
+            path.join(PASTA_SRC, PASTA_GRAFICOS, ARQUIVO_FONTE_PADRAO),
+            path.join(path.dirname(__file__), PASTA_GRAFICOS, ARQUIVO_FONTE_PADRAO),
+            path.join(path.dirname(__file__), '..', PASTA_GRAFICOS, ARQUIVO_FONTE_PADRAO),
         ]
         caminho_fonte = next((p for p in caminhos_fonte if path.exists(p)), None)
 
         if caminho_fonte:
-            self.fonte_botoes = pygame.font.Font(caminho_fonte, 20)
-            self.fonte_rotulo = pygame.font.Font(caminho_fonte, 16)
-            self.fonte_input = pygame.font.Font(caminho_fonte, 20)
-            self.fonte_titulo = pygame.font.Font(caminho_fonte, 32)
-            self.fonte_status = pygame.font.Font(caminho_fonte, 16)
-            self.fonte_subtitulo = pygame.font.Font(caminho_fonte, 12)
+            self.fonte_botoes = pygame.font.Font(caminho_fonte, TAMANHO_FONTE_BOTOES_MENU)
+            self.fonte_rotulo = pygame.font.Font(caminho_fonte, TAMANHO_FONTE_ROTULO_MENU)
+            self.fonte_input = pygame.font.Font(caminho_fonte, TAMANHO_FONTE_INPUT_MENU)
+            self.fonte_titulo = pygame.font.Font(caminho_fonte, TAMANHO_FONTE_TITULO_MENU)
+            self.fonte_status = pygame.font.Font(caminho_fonte, TAMANHO_FONTE_STATUS_MENU)
+            self.fonte_subtitulo = pygame.font.Font(caminho_fonte, TAMANHO_FONTE_SUBTITULO_MENU)
         else:
-            self.fonte_botoes = pygame.font.Font(None, 26)
-            self.fonte_rotulo = pygame.font.Font(None, 22)
-            self.fonte_input = pygame.font.Font(None, 26)
-            self.fonte_titulo = pygame.font.Font(None, 40)
-            self.fonte_status = pygame.font.Font(None, 22)
-            self.fonte_subtitulo = pygame.font.Font(None, 16)
+            self.fonte_botoes = pygame.font.Font(None, TAMANHO_FONTE_BOTOES_FALLBACK)
+            self.fonte_rotulo = pygame.font.Font(None, TAMANHO_FONTE_ROTULO_FALLBACK)
+            self.fonte_input = pygame.font.Font(None, TAMANHO_FONTE_BOTOES_FALLBACK)
+            self.fonte_titulo = pygame.font.Font(None, TAMANHO_FONTE_TITULO_FALLBACK)
+            self.fonte_status = pygame.font.Font(None, TAMANHO_FONTE_ROTULO_FALLBACK)
+            self.fonte_subtitulo = pygame.font.Font(None, TAMANHO_FONTE_SUBTITULO_FALLBACK)
 
         self.fonte = self.fonte_botoes
-        self.fonte_instrucoes = pygame.font.Font(None, 24)
+        self.fonte_instrucoes = pygame.font.Font(None, TAMANHO_FONTE_INSTRUCOES)
 
         # Carregar Logo
         caminhos_logo = [
-            path.join('img', 'logo.png'),
-            path.join('src', 'img', 'logo.png'),
-            path.join(path.dirname(__file__), 'img', 'logo.png'),
-            path.join(path.dirname(__file__), '..', 'img', 'logo.png'),
+            path.join(PASTA_IMG, ARQUIVO_LOGO),
+            path.join(PASTA_SRC, PASTA_IMG, ARQUIVO_LOGO),
+            path.join(path.dirname(__file__), PASTA_IMG, ARQUIVO_LOGO),
+            path.join(path.dirname(__file__), '..', PASTA_IMG, ARQUIVO_LOGO),
         ]
         caminho_logo = next((p for p in caminhos_logo if path.exists(p)), None)
         self.logo = None
@@ -52,7 +52,7 @@ class TelaInicial:
         if caminho_logo:
             try:
                 img_logo = pygame.image.load(caminho_logo)
-                largura_logo = 640
+                largura_logo = LARGURA_LOGO_INICIAL
                 altura_logo = int(largura_logo * img_logo.get_height() / img_logo.get_width())
                 self.logo = pygame.transform.smoothscale(img_logo, (largura_logo, altura_logo))
             except Exception as e:
@@ -65,12 +65,12 @@ class TelaInicial:
         centro_x = largura_tela // 2
 
         # Dimensões e posicionamento dos botões (1 VERSUS 1, 2 VERSUS 2, COMO JOGAR)
-        largura_botao = 250
-        altura_botao = 52
-        espaco_botoes = 40
+        largura_botao = LARGURA_BOTAO_MENU
+        altura_botao = ALTURA_BOTAO_MENU
+        espaco_botoes = ESPACO_BOTOES_MENU
         total_largura_botoes = (largura_botao * 3) + (espaco_botoes * 2)
         x_inicial = (largura_tela - total_largura_botoes) // 2
-        y_botoes = 430
+        y_botoes = Y_BOTOES_MENU
 
         self.rect_botao_1v1 = pygame.Rect(x_inicial, y_botoes, largura_botao, altura_botao)
         self.rect_botao_2v2 = pygame.Rect(x_inicial + largura_botao + espaco_botoes, y_botoes, largura_botao, altura_botao)
@@ -81,19 +81,15 @@ class TelaInicial:
         self.rect_botao_conectar = self.rect_botao_2v2
 
         # Subtítulos dos botões
-        self.subtitulos = {
-            '1v1': "WASD vs Setas no mesmo computador",
-            '2v2': "4 computadores se conectam a 1 servidor",
-            'como_jogar': "Regras, modos e controles do jogo"
-        }
+        self.subtitulos = SUBTITULOS_MENU
 
         # Campo de IP do Servidor (abaixo do botão 2 VERSUS 2 e seu subtítulo)
-        largura_input = 250
-        altura_input = 48
-        self.ip_servidor = "127.0.0.1"
+        largura_input = LARGURA_INPUT_IP
+        altura_input = ALTURA_INPUT_IP
+        self.ip_servidor = IP_SERVIDOR_PADRAO
         self.input_ativo = False
-        self.y_label_ip = y_botoes + altura_botao + 46
-        self.rect_input = pygame.Rect(centro_x - (largura_input // 2), self.y_label_ip + 22, largura_input, altura_input)
+        self.y_label_ip = y_botoes + altura_botao + OFFSET_Y_LABEL_IP
+        self.rect_input = pygame.Rect(centro_x - (largura_input // 2), self.y_label_ip + OFFSET_Y_INPUT_IP, largura_input, altura_input)
 
         # Tela COMO JOGAR (tutorial em páginas, com a logo no topo)
         self.tela_como_jogar = TelaComoJogar(self.superficie, self.desenhar_botao_3d, img_logo)
@@ -139,7 +135,7 @@ class TelaInicial:
             elif evento.key == pygame.K_RETURN:
                 self.conectar()
             else:
-                if len(self.ip_servidor) < 25 and evento.unicode.isprintable():
+                if len(self.ip_servidor) < TAMANHO_MAX_IP and evento.unicode.isprintable():
                     self.ip_servidor += evento.unicode
 
     def desenhar_botao_3d(self, rect, texto, ativo=True):
@@ -147,20 +143,20 @@ class TelaInicial:
         hover = rect.collidepoint(pos_mouse) and ativo
         pressionado = hover and pygame.mouse.get_pressed()[0]
 
-        deslocamento = 3 if pressionado else 0
-        profundidade = 5
+        deslocamento = DESLOCAMENTO_BOTAO_PRESSIONADO if pressionado else 0
+        profundidade = PROFUNDIDADE_BOTAO_3D
 
         cor_fundo = CINZA_HOVER if hover else CINZA_BOTAO
-        cor_texto = BRANCO if ativo else (150, 150, 150)
+        cor_texto = BRANCO if ativo else CINZA_TEXTO_INATIVO
 
         # 1. Relevo 3D na parte de baixo (#c2bfff)
         rect_relevo = pygame.Rect(rect.x, rect.y + profundidade, rect.width, rect.height)
-        pygame.draw.rect(self.superficie, COR_RELEVO, rect_relevo, border_radius=6)
+        pygame.draw.rect(self.superficie, COR_RELEVO, rect_relevo, border_radius=RAIO_BORDA_BOTAO)
 
         # 2. Face do botão com borda branca
         rect_face = pygame.Rect(rect.x, rect.y + deslocamento, rect.width, rect.height)
-        pygame.draw.rect(self.superficie, cor_fundo, rect_face, border_radius=6)
-        pygame.draw.rect(self.superficie, BRANCO, rect_face, width=2, border_radius=6)
+        pygame.draw.rect(self.superficie, cor_fundo, rect_face, border_radius=RAIO_BORDA_BOTAO)
+        pygame.draw.rect(self.superficie, BRANCO, rect_face, width=ESPESSURA_BORDA_BOTAO, border_radius=RAIO_BORDA_BOTAO)
 
         # 3. Texto centralizado
         texto_surf = self.fonte_botoes.render(texto, True, cor_texto)
@@ -172,15 +168,15 @@ class TelaInicial:
         pos_mouse = self.obter_pos_mouse()
         hover = self.rect_input.collidepoint(pos_mouse)
 
-        profundidade = 4
+        profundidade = PROFUNDIDADE_INPUT_3D
 
         # 1. Relevo 3D debaixo da borda branca (#c2bfff)
         rect_relevo = pygame.Rect(self.rect_input.x, self.rect_input.y + profundidade, self.rect_input.width, self.rect_input.height)
-        pygame.draw.rect(self.superficie, COR_RELEVO, rect_relevo, border_radius=4)
+        pygame.draw.rect(self.superficie, COR_RELEVO, rect_relevo, border_radius=RAIO_BORDA_INPUT)
 
         # 2. Face do campo de input com borda branca
-        pygame.draw.rect(self.superficie, CINZA_BOTAO, self.rect_input, border_radius=4)
-        pygame.draw.rect(self.superficie, BRANCO, self.rect_input, width=2, border_radius=4)
+        pygame.draw.rect(self.superficie, CINZA_BOTAO, self.rect_input, border_radius=RAIO_BORDA_INPUT)
+        pygame.draw.rect(self.superficie, BRANCO, self.rect_input, width=ESPESSURA_BORDA_BOTAO, border_radius=RAIO_BORDA_INPUT)
 
         # 3. Texto do IP centralizado
         surf_ip = self.fonte_input.render(self.ip_servidor, True, BRANCO)
@@ -188,7 +184,7 @@ class TelaInicial:
         self.superficie.blit(surf_ip, rect_ip)
 
         # Cursor piscando sem deslocar o texto
-        if self.input_ativo and (pygame.time.get_ticks() // 500) % 2 == 0:
+        if self.input_ativo and (pygame.time.get_ticks() // INTERVALO_CURSOR_MS) % 2 == 0:
             surf_cursor = self.fonte_input.render("|", True, BRANCO)
             self.superficie.blit(surf_cursor, (rect_ip.right + 2, rect_ip.y))
 
@@ -206,31 +202,31 @@ class TelaInicial:
         # --- Tela Inicial Padrão ---
         # 1. Logo no meio da tela com leve flutuação suave
         if self.logo:
-            tempo = pygame.time.get_ticks() / 1000.0
-            flutuacao = math.sin(tempo * 2.0) * 5.0
-            rect_logo = self.logo.get_rect(center=(centro_x, int(215 + flutuacao)))
+            tempo = pygame.time.get_ticks() / MS_POR_SEGUNDO
+            flutuacao = math.sin(tempo * VELOCIDADE_FLUTUACAO_LOGO) * AMPLITUDE_FLUTUACAO_LOGO
+            rect_logo = self.logo.get_rect(center=(centro_x, int(Y_BASE_LOGO + flutuacao)))
             self.superficie.blit(self.logo, rect_logo)
         else:
-            titulo = self.fonte_titulo.render("TETRA-LINK", True, BRANCO)
-            self.superficie.blit(titulo, titulo.get_rect(center=(centro_x, 215)))
+            titulo = self.fonte_titulo.render(NOME_JOGO, True, BRANCO)
+            self.superficie.blit(titulo, titulo.get_rect(center=(centro_x, Y_BASE_LOGO)))
 
         # 2. Botões horizontais: 1 VERSUS 1 | 2 VERSUS 2 | COMO JOGAR
-        hover_1v1 = self.desenhar_botao_3d(self.rect_botao_1v1, "1 VERSUS 1")
-        hover_2v2 = self.desenhar_botao_3d(self.rect_botao_2v2, "2 VERSUS 2")
-        hover_como_jogar = self.desenhar_botao_3d(self.rect_botao_como_jogar, "COMO JOGAR")
+        hover_1v1 = self.desenhar_botao_3d(self.rect_botao_1v1, TEXTO_BOTAO_1V1)
+        hover_2v2 = self.desenhar_botao_3d(self.rect_botao_2v2, TEXTO_BOTAO_2V2)
+        hover_como_jogar = self.desenhar_botao_3d(self.rect_botao_como_jogar, TEXTO_BOTAO_COMO_JOGAR)
 
         # Subtítulos dos botões com a fonte Russo_One
         sub_1v1 = self.fonte_subtitulo.render(self.subtitulos['1v1'], True, LINHA_COR)
-        self.superficie.blit(sub_1v1, sub_1v1.get_rect(center=(self.rect_botao_1v1.centerx, self.rect_botao_1v1.bottom + 14)))
+        self.superficie.blit(sub_1v1, sub_1v1.get_rect(center=(self.rect_botao_1v1.centerx, self.rect_botao_1v1.bottom + OFFSET_Y_SUBTITULO_BOTAO)))
 
         sub_2v2 = self.fonte_subtitulo.render(self.subtitulos['2v2'], True, LINHA_COR)
-        self.superficie.blit(sub_2v2, sub_2v2.get_rect(center=(self.rect_botao_2v2.centerx, self.rect_botao_2v2.bottom + 14)))
+        self.superficie.blit(sub_2v2, sub_2v2.get_rect(center=(self.rect_botao_2v2.centerx, self.rect_botao_2v2.bottom + OFFSET_Y_SUBTITULO_BOTAO)))
 
         sub_como = self.fonte_subtitulo.render(self.subtitulos['como_jogar'], True, LINHA_COR)
-        self.superficie.blit(sub_como, sub_como.get_rect(center=(self.rect_botao_como_jogar.centerx, self.rect_botao_como_jogar.bottom + 14)))
+        self.superficie.blit(sub_como, sub_como.get_rect(center=(self.rect_botao_como_jogar.centerx, self.rect_botao_como_jogar.bottom + OFFSET_Y_SUBTITULO_BOTAO)))
 
         # 3. Rótulo "IP DO SERVIDOR:"
-        texto_label = self.fonte_rotulo.render("IP DO SERVIDOR:", True, BRANCO)
+        texto_label = self.fonte_rotulo.render(TEXTO_LABEL_IP, True, BRANCO)
         rect_label = texto_label.get_rect(center=(self.rect_input.centerx, self.y_label_ip))
         self.superficie.blit(texto_label, rect_label)
 
@@ -246,7 +242,7 @@ class TelaInicial:
             else:
                 cor_status = AMARELO
             texto_status = self.fonte_status.render(self.status_conexao, True, cor_status)
-            rect_status = texto_status.get_rect(center=(self.rect_input.centerx, self.rect_input.bottom + 25))
+            rect_status = texto_status.get_rect(center=(self.rect_input.centerx, self.rect_input.bottom + OFFSET_Y_STATUS_CONEXAO))
             self.superficie.blit(texto_status, rect_status)
 
         # 6. Atualização do cursor do mouse

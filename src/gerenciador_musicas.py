@@ -1,7 +1,15 @@
 from os import path
 import pygame
 
-from config.audios import MUSICAS, PATH_MUSICAS
+from config.audios import (
+    LOOPS_INFINITO,
+    MUSICAS,
+    PATH_MUSICAS,
+    TIPO_EFEITO,
+    TIPO_MUSICA,
+    VOLUME_MUDO,
+    VOLUME_PADRAO,
+)
 
 
 class GerenciadorMusicas:
@@ -35,29 +43,29 @@ class GerenciadorMusicas:
         for nome, dados in self.musicas.items():
             if isinstance(dados, str):
                 arquivo = dados
-                volume = 0.3
-                tipo = "efeito"
+                volume = VOLUME_PADRAO
+                tipo = TIPO_EFEITO
             else:
                 arquivo = dados["arquivo"]
-                volume = dados.get("volume", 0.3)
-                tipo = dados.get("tipo", "efeito")
+                volume = dados.get("volume", VOLUME_PADRAO)
+                tipo = dados.get("tipo", TIPO_EFEITO)
 
             caminho = self._resolver_caminho(arquivo)
 
-            if tipo == "musica":
+            if tipo == TIPO_MUSICA:
                 self._trilhas[nome] = {
                     "caminho": caminho,
                     "volume": volume,
                 }
             else:
                 som = pygame.mixer.Sound(caminho)
-                som.set_volume(0 if self._mutado else volume)
+                som.set_volume(VOLUME_MUDO if self._mutado else volume)
                 self._efeitos[nome] = {
                     "som": som,
                     "volume": volume,
                 }
 
-    def tocar(self, nome, loops=-1):
+    def tocar(self, nome, loops=LOOPS_INFINITO):
         """Reproduz uma música de fundo ou efeito sonoro pelo nome configurado."""
         if nome in self._trilhas:
             self.tocar_musica(nome, loops=loops)
@@ -67,14 +75,14 @@ class GerenciadorMusicas:
             return
         raise KeyError(f"Música ou efeito '{nome}' não encontrado.")
 
-    def tocar_musica(self, nome, loops=-1):
+    def tocar_musica(self, nome, loops=LOOPS_INFINITO):
         """Carrega e toca uma música de fundo configurada."""
         if nome not in self._trilhas:
             raise KeyError(f"Música '{nome}' não encontrada.")
 
         trilha = self._trilhas[nome]
         pygame.mixer.music.load(trilha["caminho"])
-        pygame.mixer.music.set_volume(0 if self._mutado else trilha["volume"])
+        pygame.mixer.music.set_volume(VOLUME_MUDO if self._mutado else trilha["volume"])
         pygame.mixer.music.play(loops)
         self._musica_atual = nome
 
@@ -106,11 +114,11 @@ class GerenciadorMusicas:
         if nome in self._trilhas:
             self._trilhas[nome]["volume"] = volume
             if self._musica_atual == nome:
-                pygame.mixer.music.set_volume(0 if self._mutado else volume)
+                pygame.mixer.music.set_volume(VOLUME_MUDO if self._mutado else volume)
             return
         if nome in self._efeitos:
             self._efeitos[nome]["volume"] = volume
-            self._efeitos[nome]["som"].set_volume(0 if self._mutado else volume)
+            self._efeitos[nome]["som"].set_volume(VOLUME_MUDO if self._mutado else volume)
             return
         raise KeyError(f"Música ou efeito '{nome}' não encontrado.")
 
@@ -120,11 +128,11 @@ class GerenciadorMusicas:
 
     def _aplicar_volumes(self):
         if self._musica_atual in self._trilhas:
-            volume_musica = 0 if self._mutado else self._trilhas[self._musica_atual]["volume"]
+            volume_musica = VOLUME_MUDO if self._mutado else self._trilhas[self._musica_atual]["volume"]
             pygame.mixer.music.set_volume(volume_musica)
 
         for efeito in self._efeitos.values():
-            efeito["som"].set_volume(0 if self._mutado else efeito["volume"])
+            efeito["som"].set_volume(VOLUME_MUDO if self._mutado else efeito["volume"])
 
     def mutar(self, ativo=True):
         """Ativa ou desativa o modo mudo para músicas e efeitos."""

@@ -11,8 +11,8 @@ class Previa:
           pos_x = offset_x + ESPACAMENTO + LARGURA_JOGO + ESPACAMENTO
           self.retangulo = self.superficie.get_rect(topleft = (pos_x, ESPACAMENTO))
 
-          self.pecas_por_cima = {peca: load(path.join('graficos', f'{peca}.png')).convert_alpha() for peca in TETROMINOS.keys()}
-          self.fragmento_altura = self.superficie.get_height() / 3
+          self.pecas_por_cima = {peca: load(path.join(PASTA_GRAFICOS, f'{peca}{EXTENSAO_IMAGEM_PECA}')).convert_alpha() for peca in TETROMINOS.keys()}
+          self.fragmento_altura = self.superficie.get_height() / QUANTIDADE_PECAS_PREVIA
 
      def mostrar_pecas(self, pecas):
           for index, peca in enumerate(pecas):
@@ -26,4 +26,4 @@ class Previa:
           self.superficie.fill(COR_FUNDO)
           self.mostrar_pecas(proximas_pecas)
           self.mostrar_superficie.blit(self.superficie, self.retangulo)
-          pygame.draw.rect(self.mostrar_superficie, LINHA_COR, self.retangulo, 2, 2)
+          pygame.draw.rect(self.mostrar_superficie, LINHA_COR, self.retangulo, ESPESSURA_BORDA_PAINEL, RAIO_BORDA_PAINEL)

@@ -1,4 +1,16 @@
-from config.configuracoes import ALTURA_JANELA, LARGURA_JANELA
+from config.configuracoes import (
+    ALTURA_BOTAO_MUDO,
+    ALTURA_JANELA,
+    ESPESSURA_BORDA_BOTAO_MUDO,
+    LARGURA_BOTAO_MUDO,
+    LARGURA_JANELA,
+    MARGEM_X_BOTAO_MUDO,
+    MARGEM_Y_BOTAO_MUDO,
+    RAIO_BORDA_BOTAO_MUDO,
+    TAMANHO_FONTE_BOTAO_MUDO,
+    TEXTO_BOTAO_MUDO,
+    TEXTO_BOTAO_SOM,
+)
 from config.cores import BRANCO, CINZA_BOTAO, CINZA_HOVER, VERMELHO
 import pygame
 
@@ -12,9 +24,14 @@ class BotaoMudo:
         self.esta_mutado = esta_mutado
         self.obter_pos_mouse = obter_pos_mouse
 
-        largura, altura = 100, 28
-        self.rect = pygame.Rect(LARGURA_JANELA - largura - 8, ALTURA_JANELA - altura - 6, largura, altura)
-        self.fonte = pygame.font.Font(None, 20)
+        largura, altura = LARGURA_BOTAO_MUDO, ALTURA_BOTAO_MUDO
+        self.rect = pygame.Rect(
+            LARGURA_JANELA - largura - MARGEM_X_BOTAO_MUDO,
+            ALTURA_JANELA - altura - MARGEM_Y_BOTAO_MUDO,
+            largura,
+            altura,
+        )
+        self.fonte = pygame.font.Font(None, TAMANHO_FONTE_BOTAO_MUDO)
 
     def tratar_evento(self, evento):
         """Alterna o mudo se o clique esquerdo ocorrer dentro do botão."""
@@ -47,10 +64,10 @@ class BotaoMudo:
         cor_fundo = CINZA_HOVER if hover else CINZA_BOTAO
         cor_borda = VERMELHO if mutado else BRANCO
         cor_texto = VERMELHO if mutado else BRANCO
-        rotulo = "MUDO" if mutado else "SOM"
+        rotulo = TEXTO_BOTAO_MUDO if mutado else TEXTO_BOTAO_SOM
 
-        pygame.draw.rect(self.superficie, cor_fundo, self.rect, border_radius=6)
-        pygame.draw.rect(self.superficie, cor_borda, self.rect, width=2, border_radius=6)
+        pygame.draw.rect(self.superficie, cor_fundo, self.rect, border_radius=RAIO_BORDA_BOTAO_MUDO)
+        pygame.draw.rect(self.superficie, cor_borda, self.rect, width=ESPESSURA_BORDA_BOTAO_MUDO, border_radius=RAIO_BORDA_BOTAO_MUDO)
         self._desenhar_icone_alto_falante(mutado)
 
         texto_surf = self.fonte.render(rotulo, True, cor_texto)

@@ -1,4 +1,4 @@
-from config.configuracoes import MAX_BUFFER_MENSAGEM, CODIFICACAO
+from config.configuracoes import MAX_BUFFER_MENSAGEM, CODIFICACAO, PORT
 import threading
 import socket
 import json
@@ -16,7 +16,7 @@ class ClienteRede:
         self.trava_mensagens = threading.Lock()
         self.trava_envio = threading.Lock()
 
-    def conectar(self, ip, porta=5555):
+    def conectar(self, ip, porta=PORT):
         if self.conectado:
             return True
 
