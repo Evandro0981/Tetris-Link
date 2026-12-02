@@ -15,6 +15,7 @@ from jogo import Jogo
 
 # Deixa o ícone ser exibido corretamente na barra de tarefas do Windows
 import ctypes
+import os
 import sys
 
 sys.stdout.reconfigure(encoding='utf-8')
@@ -46,6 +47,9 @@ class Main:
         self.relogio = pygame.time.Clock()
         pygame.display.set_caption(TITULO_JANELA)
         self.fonte_status = pygame.font.SysFont(FONTES_SISTEMA, TAMANHO_FONTE_INFORMACOES, bold=True)
+        self.fonte_teclas_countdown = pygame.font.SysFont(FONTES_SISTEMA, TAMANHO_FONTE_TECLAS_COUNTDOWN, bold=True)
+        self.fonte_equipe_countdown, self.fonte_funcao_countdown = self._carregar_fontes_countdown()
+        self.imagem_peca_t = self._carregar_peca_t()
 
         # Conexão de Rede
         self.rede = ClienteRede()
@@ -98,7 +102,9 @@ class Main:
         self.estado = ESTADO_JOGANDO
 
         # Tempo de espera ate começar o jogo.
-        self.inicio_partida_ms = pygame.time.get_ticks() + TEMPO_ESPERA_INICIO_JOGO
+        agora = pygame.time.get_ticks()
+        self.inicio_contagem_ms = agora
+        self.inicio_partida_ms = agora + TEMPO_ESPERA_INICIO_JOGO
 
     def enviar_linha_ataque(self, equipe_atacante, quantidade=1):
         equipe_alvo = EQUIPE_2 if equipe_atacante == EQUIPE_1 else EQUIPE_1
@@ -216,9 +222,11 @@ class Main:
         if papel:
             funcao = NOMES_FUNCAO.get(papel.split('_')[-1], papel)
             texto_funcao = f"SUA FUNÇÃO: {funcao} DA EQUIPE {numero_minha_equipe}"
+            cor_status = CIANO_NEON
         else:
             texto_funcao = TEXTO_FUNCAO_EQUIPES_OFFLINE
-        surf_status = self.fonte_status.render(texto_funcao, True, AMARELO_VIVO)
+            cor_status = AMARELO_VIVO
+        surf_status = self.fonte_status.render(texto_funcao, True, cor_status)
         self.exibir_superficie.blit(
             surf_status, surf_status.get_rect(center=(LARGURA_JANELA // 2, ALTURA_JANELA - ESPACAMENTO // 2)))
 
@@ -327,13 +335,83 @@ class Main:
             pygame.display.update()
             self.relogio.tick(FPS)
 
+    def _carregar_fontes_countdown(self):
+        caminho_fonte = os.path.join(os.path.dirname(__file__), PASTA_GRAFICOS, ARQUIVO_FONTE_PADRAO)
+        if os.path.exists(caminho_fonte):
+            return (
+                pygame.font.Font(caminho_fonte, TAMANHO_FONTE_EQUIPE_COUNTDOWN),
+                pygame.font.Font(caminho_fonte, TAMANHO_FONTE_FUNCAO_COUNTDOWN),
+            )
+        return (
+            pygame.font.Font(None, TAMANHO_FONTE_EQUIPE_COUNTDOWN + 8),
+            pygame.font.Font(None, TAMANHO_FONTE_FUNCAO_COUNTDOWN + 8),
+        )
+
+    def _carregar_peca_t(self):
+        caminho_t = os.path.join(os.path.dirname(__file__), PASTA_GRAFICOS, f"T{EXTENSAO_IMAGEM_PECA}")
+        if not os.path.exists(caminho_t):
+            return None
+        img = pygame.image.load(caminho_t).convert_alpha()
+        largura = int(img.get_width() * ESCALA_PECA_COUNTDOWN)
+        altura = int(img.get_height() * ESCALA_PECA_COUNTDOWN)
+        return pygame.transform.smoothscale(img, (largura, altura))
+
     def exibir_contangem_inicio(self, agora):
         segudos_restantes = ((self.inicio_partida_ms - agora) // MS_POR_SEGUNDO) + 1
         fonte_contagem = pygame.font.Font(None, TAMANHO_FONTE_CONTAGEM)
         superficie_contagem = fonte_contagem.render(str(segudos_restantes), True, AMARELO)
         retangulo_contagem = superficie_contagem.get_rect(center=(LARGURA_JANELA // 2, ALTURA_JANELA // 2))
-        
+
         self.exibir_superficie.blit(superficie_contagem, retangulo_contagem)
+
+        if self.rede and self.rede.conectado and self.rede.papel:
+            self.desenhar_painel_funcao_countdown(agora, retangulo_contagem.bottom, self.rede.papel)
+
+    def desenhar_painel_funcao_countdown(self, agora, y_base_contagem, papel):
+        centro_x = LARGURA_JANELA // 2
+        rect_painel = pygame.Rect(0, y_base_contagem + MARGEM_TOPO_PAINEL_FUNCAO, LARGURA_PAINEL_FUNCAO, ALTURA_PAINEL_FUNCAO)
+        rect_painel.centerx = centro_x
+
+        rect_relevo = rect_painel.move(0, PROFUNDIDADE_PAINEL_FUNCAO)
+        pygame.draw.rect(self.exibir_superficie, COR_RELEVO, rect_relevo, border_radius=RAIO_BORDA_PAINEL_FUNCAO)
+        pygame.draw.rect(self.exibir_superficie, CINZA_BOTAO, rect_painel, border_radius=RAIO_BORDA_PAINEL_FUNCAO)
+        pygame.draw.rect(self.exibir_superficie, CIANO_NEON, rect_painel, width=ESPESSURA_BORDA_PAINEL, border_radius=RAIO_BORDA_PAINEL_FUNCAO)
+
+        numero_equipe = "1" if papel.startswith(EQUIPE_1) else "2"
+        chave_funcao = papel.split('_')[-1]
+        nome_funcao = NOMES_FUNCAO.get(chave_funcao, papel)
+        texto_teclas = TECLAS_FUNCAO_COUNTDOWN.get(chave_funcao, "")
+
+        surf_equipe = self.fonte_equipe_countdown.render(f"VOCÊ É DA EQUIPE {numero_equipe}", True, CIANO_NEON)
+        self.exibir_superficie.blit(surf_equipe, surf_equipe.get_rect(center=(centro_x, rect_painel.y + 38)))
+
+        ''' Peça do tetris com animação ilustrando a função do jogador '''
+        if self.imagem_peca_t is not None:
+            passo = (max(0, agora - self.inicio_contagem_ms) // INTERVALO_ANIMACAO_FUNCAO_MS) % 4
+            if papel.endswith("MOVIMENTO"):
+                '''
+                Se a função do jogador for movimentar, a peça move da esquerda pra direita continuamente
+                '''
+                deslocamento_x = (-DESLOCAMENTO_ANIMACAO_PECA, 0, DESLOCAMENTO_ANIMACAO_PECA, 0)[passo]
+                img_peca = self.imagem_peca_t
+            else:
+                '''
+                Se a função do jogador for rotacionar, a peça gira continuamente
+                '''
+                deslocamento_x = 0
+                img_peca = pygame.transform.rotate(self.imagem_peca_t, -90 * passo)
+
+            rect_peca = img_peca.get_rect(center=(centro_x + deslocamento_x, rect_painel.y + 116))
+            self.exibir_superficie.blit(img_peca, rect_peca)
+
+        ''' Indica a função do jogador '''
+        surf_funcao = self.fonte_funcao_countdown.render(f"FUNÇÃO: {nome_funcao}", True, AMARELO_VIVO)
+        self.exibir_superficie.blit(surf_funcao, surf_funcao.get_rect(center=(centro_x, rect_painel.y + 194)))
+
+        ''' Indica as setas que o jogador usa pra sua função '''
+        if texto_teclas:
+            surf_teclas = self.fonte_teclas_countdown.render(texto_teclas, True, BRANCO)
+            self.exibir_superficie.blit(surf_teclas, surf_teclas.get_rect(center=(centro_x, rect_painel.y + 228)))
 
     def pedir_revanche(self):
         if self._revanche_pedida:
