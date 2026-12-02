@@ -1,11 +1,11 @@
-from config.audios import MUSICAS
+from config.audios import MUSICAS, EFEITO_LINHA_COMPLETADA
 from gerenciador_musicas import GerenciadorMusicas
 from temporizador import Temporizador
 from random import randint
 from config.configuracoes import *
 
 class Jogo:
-    def __init__(self, get_proxima_peca, atualiza_pontos, rede=None, offset_x=0, equipe='EQUIPE_1', superficie=None, gerenciador_musicas=None):
+    def __init__(self, get_proxima_peca, atualiza_pontos, rede=None, offset_x=0, equipe=EQUIPE_1, superficie=None, gerenciador_musicas=None):
         self.gerenciador_musicas = gerenciador_musicas or GerenciadorMusicas(MUSICAS)
 
         self.offset_x = offset_x
@@ -24,9 +24,9 @@ class Jogo:
         self.atualiza_pontos = atualiza_pontos
 
         self.superficie_linha = self.superficie.copy()
-        self.superficie_linha.fill((0, 255, 0))
-        self.superficie_linha.set_colorkey((0, 255, 0))
-        self.superficie_linha.set_alpha(120)
+        self.superficie_linha.fill(COR_CHAVE_TRANSPARENCIA)
+        self.superficie_linha.set_colorkey(COR_CHAVE_TRANSPARENCIA)
+        self.superficie_linha.set_alpha(ALFA_GRADE)
 
         self.fonte_fim = pygame.font.Font(None, TAMANHO_FONTE_FIM_JOGO)
 
@@ -188,7 +188,7 @@ class Jogo:
         if not linhas_para_apagar:
             return
 
-        self.gerenciador_musicas.tocar("linha_completada")
+        self.gerenciador_musicas.tocar(EFEITO_LINHA_COMPLETADA)
 
         for apagar_linha in linhas_para_apagar:
             for bloco in self.dados_campo[apagar_linha]:
@@ -210,10 +210,10 @@ class Jogo:
         self.linha_atual += numero_linhas
         self.pontos_atuais += PONTOS_DADOS[numero_linhas] * self.level_atual
 
-        if self.linha_atual / 3 > self.level_atual:
+        if self.linha_atual / LINHAS_POR_LEVEL > self.level_atual:
             self.level_atual += 1
-            self.velocidade_descida *= 0.90
-            self.descer_peca_rapida = self.velocidade_descida * 0.3
+            self.velocidade_descida *= FATOR_ACELERACAO_LEVEL
+            self.descer_peca_rapida = self.velocidade_descida * VELOCIDADE_DESCIDA_PECA
             self.temporizadores['movimento vertical'].duracao = self.velocidade_descida
 
         self.atualiza_pontos(self.linha_atual, self.pontos_atuais, self.level_atual)
@@ -240,11 +240,11 @@ class Jogo:
     def desenhar_grade(self):
         for coluna in range(1, COLUNAS):
             x = coluna * TAMANHO_CELULA
-            pygame.draw.line(self.superficie_linha, LINHA_COR, (x, 0), (x, self.superficie.get_height()), 1)
+            pygame.draw.line(self.superficie_linha, LINHA_COR, (x, 0), (x, self.superficie.get_height()), ESPESSURA_GRADE)
 
         for linha in range(1, LINHAS):
             y = linha * TAMANHO_CELULA
-            pygame.draw.line(self.superficie_linha, LINHA_COR, (0, y), (self.superficie.get_width(), y), 1)
+            pygame.draw.line(self.superficie_linha, LINHA_COR, (0, y), (self.superficie.get_width(), y), ESPESSURA_GRADE)
 
         self.superficie.blit(self.superficie_linha, (0, 0))
 
@@ -259,12 +259,12 @@ class Jogo:
         self.desenhar_grade()
 
         if self.fim_de_jogo:
-            texto = self.fonte_fim.render('FIM DE JOGO', True, (255, 255, 255))
+            texto = self.fonte_fim.render(TEXTO_FIM_JOGO, True, BRANCO)
             self.superficie.blit(texto, texto.get_rect(center=(LARGURA_JOGO // 2, ALTURA_JOGO // 2)))
 
         pos_x = ESPACAMENTO + self.offset_x
         self.mostrar_superficie.blit(self.superficie, (pos_x, ESPACAMENTO))
-        pygame.draw.rect(self.mostrar_superficie, LINHA_COR, self.retangulo, 2, 2)
+        pygame.draw.rect(self.mostrar_superficie, LINHA_COR, self.retangulo, ESPESSURA_BORDA_PAINEL, RAIO_BORDA_PAINEL)
 
     def input(self):
         movimento = pygame.key.get_pressed()
@@ -285,7 +285,7 @@ class Jogo:
             # Modo offline (2 jogadores no mesmo PC): Eq1 usa WASD, Eq2 usa Setas
             pode_mover = True
             pode_girar = True
-            if self.equipe == 'EQUIPE_1':
+            if self.equipe == EQUIPE_1:
                 press_left, press_right, press_down, press_up = movimento[pygame.K_a], movimento[pygame.K_d], movimento[pygame.K_s], movimento[pygame.K_w]
             else:
                 press_left, press_right, press_down, press_up = movimento[pygame.K_LEFT], movimento[pygame.K_RIGHT], movimento[pygame.K_DOWN], movimento[pygame.K_UP]
@@ -353,7 +353,6 @@ class Jogo:
             conjunto_buracos = set(buracos)
 
         # 5. Cria os novos blocos da linha de ataque no fundo (y = LINHAS - 1)
-        COR_ATAQUE = '#707070'
         y_fundo = LINHAS - 1
         novos_blocos = []
         for x in range(COLUNAS):
@@ -456,7 +455,7 @@ class Bloco(pygame.sprite.Sprite):
 
     def rotacao(self, pivot_posicao):
         distance = self.posicao - pivot_posicao
-        rodar = distance.rotate(90)
+        rodar = distance.rotate(ANGULO_ROTACAO)
         nova_posicao = pivot_posicao + rodar
         # Arredonda: rotate() gera erros de ponto flutuante (ex: 2.9999999) que quebram o int()
         return pygame.Vector2(round(nova_posicao.x), round(nova_posicao.y))

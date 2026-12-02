@@ -11,15 +11,15 @@ class Pontuacao:
           self.rect = self.superficie.get_rect(topleft = (pos_x, pos_y))
           
           self.mostrar_superficie = superficie or pygame.display.get_surface()
-          self.fonte = pygame.font.Font(path.join('graficos', 'Russo_One.ttf'), 24)
-          self.incrementa_altura = self.superficie.get_height() / 3
+          self.fonte = pygame.font.Font(path.join(PASTA_GRAFICOS, ARQUIVO_FONTE_PADRAO), TAMANHO_FONTE_PONTUACAO)
+          self.incrementa_altura = self.superficie.get_height() / QUANTIDADE_ITENS_PONTUACAO
 
           self.pontos = 0
           self.level = 1
           self.linhas = 0
 
      def exibe_texto(self, posicao, texto):
-          superficie_texto = self.fonte.render(f'{texto[0]}: {texto[1]}', True, 'white')
+          superficie_texto = self.fonte.render(f'{texto[0]}: {texto[1]}', True, BRANCO)
           area_texto = superficie_texto.get_rect(center = posicao)
           self.superficie.blit(superficie_texto, area_texto)
           
@@ -31,4 +31,4 @@ class Pontuacao:
                self.exibe_texto((x, y), texto)
 
           self.mostrar_superficie.blit(self.superficie, self.rect)
-          pygame.draw.rect(self.mostrar_superficie, LINHA_COR, self.rect, 2, 2)
+          pygame.draw.rect(self.mostrar_superficie, LINHA_COR, self.rect, ESPESSURA_BORDA_PAINEL, RAIO_BORDA_PAINEL)

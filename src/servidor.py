@@ -7,14 +7,14 @@ import time
 
 clientes = []
 
-ultimo_id_peca = {"EQUIPE_1": 0, "EQUIPE_2": 0}
+ultimo_id_peca = {EQUIPE_1: 0, EQUIPE_2: 0}
 
 # Várias threads enviam para o mesmo socket: sem trava, mensagens grandes se misturam
 trava_envio = threading.Lock()
 
 # Estado global do fim de partida
 fim_de_jogo = {
-    "pontos": {"EQUIPE_1": None, "EQUIPE_2": None},
+    "pontos": {EQUIPE_1: None, EQUIPE_2: None},
     "revanche": set(),        # ids dos jogadores que já clicaram
     "total_jogadores": MAX_JOGADORES_MULTIPLAYER,
 }
@@ -55,8 +55,8 @@ def lidar_com_cliente(conn, endereco):
                         if all(v is not None for v in fim_de_jogo["pontos"].values()):
                             enviar_para_todos(json.dumps({
                                 "tipo": "RESULTADO_FINAL",
-                                "pontos_eq1": fim_de_jogo["pontos"]["EQUIPE_1"],
-                                "pontos_eq2": fim_de_jogo["pontos"]["EQUIPE_2"],
+                                "pontos_eq1": fim_de_jogo["pontos"][EQUIPE_1],
+                                "pontos_eq2": fim_de_jogo["pontos"][EQUIPE_2],
                             }) + '\n')
 
                     elif tipo == "PEDIR_REVANCHE":
@@ -88,7 +88,7 @@ def lidar_com_cliente(conn, endereco):
                         enviar_para_todos(json.dumps({
                             "tipo": "NOVA_PECA",
                             "equipe": equipe,
-                            "peca": random.choice(TETROMINOS[0])
+                            "peca": random.choice(list(TETROMINOS.keys()))
                         }) + '\n')
 
         except Exception as e:
@@ -126,23 +126,23 @@ def enviar_para_todos(mensagem):
                 pass
 
 def _resetar_estado_fim_de_jogo():
-    fim_de_jogo["pontos"] = {"EQUIPE_1": None, "EQUIPE_2": None}
+    fim_de_jogo["pontos"] = {EQUIPE_1: None, EQUIPE_2: None}
     fim_de_jogo["revanche"] = set()
-    ultimo_id_peca["EQUIPE_1"] = 0
-    ultimo_id_peca["EQUIPE_2"] = 0
+    ultimo_id_peca[EQUIPE_1] = 0
+    ultimo_id_peca[EQUIPE_2] = 0
 
 def _iniciar_partida():
     """Sorteia novos papéis/peças e envia INICIAR_JOGO para todos (revanche)."""
-    papeis_eq1 = ["EQUIPE_1_MOVIMENTO", "EQUIPE_1_ROTACAO"]
+    papeis_eq1 = list(PAPEIS_EQUIPE_1)
     random.shuffle(papeis_eq1)
 
-    papeis_eq2 = ["EQUIPE_2_MOVIMENTO", "EQUIPE_2_ROTACAO"]
+    papeis_eq2 = list(PAPEIS_EQUIPE_2)
     random.shuffle(papeis_eq2)
 
     atribuicoes = [papeis_eq1[0], papeis_eq1[1], papeis_eq2[0], papeis_eq2[1]]
 
-    pecas_iniciais_eq1 = [random.choice(TETROMINOS[0]) for _ in range(TOTAL_PECAS_SORTEADAS)]
-    pecas_iniciais_eq2 = [random.choice(TETROMINOS[0]) for _ in range(TOTAL_PECAS_SORTEADAS)]
+    pecas_iniciais_eq1 = [random.choice(list(TETROMINOS.keys())) for _ in range(TOTAL_PECAS_SORTEADAS)]
+    pecas_iniciais_eq2 = [random.choice(list(TETROMINOS.keys())) for _ in range(TOTAL_PECAS_SORTEADAS)]
 
     for idx, cliente_conn in enumerate(list(clientes)):
         msg_inicio = json.dumps({
@@ -175,8 +175,8 @@ def iniciar_servidor():
     print(f"[INICIANDO] Servidor escutando no IP {HOST}:{PORT}")
 
     while True:
-        if len(clientes) >= 4:
-            time.sleep(5)  # evita laço ocupando 100% da CPU com a sala cheia
+        if len(clientes) >= MAX_JOGADORES_MULTIPLAYER:
+            time.sleep(TEMPO_ESPERA_SERVIDOR_CHEIO)  # evita laço ocupando 100% da CPU com a sala cheia
             continue
 
         conn, addr = servidor.accept()
@@ -188,9 +188,9 @@ def iniciar_servidor():
         thread = threading.Thread(target=lidar_com_cliente, args=(conn, addr), daemon=True)
         thread.start()
 
-        if len(clientes) == 4:
+        if len(clientes) == MAX_JOGADORES_MULTIPLAYER:
             print("[SERVIDOR CHEIO] 4 jogadores conectados. Sorteando funções e gerando peças...")
-            ultimo_id_peca = {"EQUIPE_1": 0, "EQUIPE_2": 0}
+            ultimo_id_peca = {EQUIPE_1: 0, EQUIPE_2: 0}
 
             _iniciar_partida()
 
