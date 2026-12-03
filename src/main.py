@@ -66,7 +66,6 @@ class Main:
             ao_confirmar_2v2=self.confirmar_nomes_2v2,
             ao_voltar=self.pedir_voltar_inicio,
             obter_pos_mouse=self.obter_pos_mouse,
-            ao_konami=self.ativar_arco_iris,
         )
         self.nomes_exibicao = ["Player 1", "Player 2"]
         self.tela_fim = TelaFimDeJogo(self.exibir_superficie, ao_revanche=self.pedir_revanche, ao_voltar_inicio=self.pedir_voltar_inicio, obter_pos_mouse=self.obter_pos_mouse)
