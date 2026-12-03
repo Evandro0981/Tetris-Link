@@ -3,6 +3,7 @@ from gerenciador_musicas import GerenciadorMusicas
 from temporizador import Temporizador
 from random import randint
 from config.configuracoes import *
+from easter_egg import arco_iris
 
 class Jogo:
     def __init__(self, get_proxima_peca, atualiza_pontos, rede=None, offset_x=0, equipe=EQUIPE_1, superficie=None, gerenciador_musicas=None):
@@ -475,3 +476,6 @@ class Bloco(pygame.sprite.Sprite):
     def update(self):
         self.rect.topleft = self.posicao * TAMANHO_CELULA
 
+        # Easter egg: no modo arco-íris o bloco muda de cor (menos as linhas de ataque)
+        if arco_iris.ativo and self.cor != COR_ATAQUE:
+            self.image.fill(arco_iris.cor(self.posicao.x, self.posicao.y))

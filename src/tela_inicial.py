@@ -3,13 +3,17 @@ from config.configuracoes import *
 from os import path
 import pygame
 import math
+from easter_egg import DetectorKonami, arco_iris
 
 class TelaInicial:
-    def __init__(self, superficie, ao_iniciar, rede, obter_pos_mouse=pygame.mouse.get_pos):
+    def __init__(self, superficie, ao_iniciar, rede, obter_pos_mouse=pygame.mouse.get_pos, ao_konami=None):
         self.superficie = superficie
         self.ao_iniciar = ao_iniciar
         self.rede = rede
         self.obter_pos_mouse = obter_pos_mouse
+        self.ao_konami = ao_konami
+        self.detector_konami = DetectorKonami()
+        self.inicio_mensagem_easter_egg = None
         self.status_conexao = ""
 
         # Fontes do jogo
@@ -98,6 +102,8 @@ class TelaInicial:
         sucesso = self.rede.conectar(self.ip_servidor)
         if sucesso:
             self.status_conexao = "Conectado! Aguardando jogadores..."
+            if arco_iris.ativo:
+                self.rede.enviar({"tipo": "EASTER_EGG"})
         else:
             self.status_conexao = "Erro ao conectar. Verifique o IP."
 
@@ -137,7 +143,10 @@ class TelaInicial:
             else:
                 if len(self.ip_servidor) < TAMANHO_MAX_IP and evento.unicode.isprintable():
                     self.ip_servidor += evento.unicode
-
+        elif evento.type == pygame.KEYDOWN and not self.input_ativo:
+            if self.detector_konami.registrar_tecla(evento.key) and self.ao_konami:
+                self.ao_konami()
+        
     def desenhar_botao_3d(self, rect, texto, ativo=True):
         pos_mouse = self.obter_pos_mouse()
         hover = rect.collidepoint(pos_mouse) and ativo
@@ -190,6 +199,9 @@ class TelaInicial:
 
         return hover
 
+    def mostrar_mensagem_easter_egg(self):
+        self.inicio_mensagem_easter_egg = pygame.time.get_ticks()
+    
     def desenhar(self):
         largura_tela = self.superficie.get_width()
         altura_tela = self.superficie.get_height()
@@ -245,6 +257,15 @@ class TelaInicial:
             rect_status = texto_status.get_rect(center=(self.rect_input.centerx, self.rect_input.bottom + OFFSET_Y_STATUS_CONEXAO))
             self.superficie.blit(texto_status, rect_status)
 
+        # Aviso do easter egg (some sozinho depois de alguns segundos)
+        if self.inicio_mensagem_easter_egg is not None:
+            decorrido = pygame.time.get_ticks() - self.inicio_mensagem_easter_egg
+            if decorrido < DURACAO_MENSAGEM_EASTER_EGG_MS:
+                texto_egg = self.fonte_rotulo.render(TEXTO_EASTER_EGG_ATIVADO, True, arco_iris.cor_do_tempo())
+                self.superficie.blit(texto_egg, texto_egg.get_rect(center=(self.rect_input.centerx, self.rect_input.bottom + OFFSET_Y_MENSAGEM_EASTER_EGG)))
+            else:
+                self.inicio_mensagem_easter_egg = None
+        
         # 6. Atualização do cursor do mouse
         try:
             if hover_1v1 or hover_2v2 or hover_como_jogar:

@@ -244,3 +244,15 @@ CODIFICACAO = "utf-8"
 HOST = '0.0.0.0'
 PORT = 5555
 TEMPO_ESPERA_SERVIDOR_CHEIO = 5
+
+# Configurações do easter egg (Konami Code)
+SEQUENCIA_KONAMI = (
+    pygame.K_UP, pygame.K_UP, pygame.K_DOWN, pygame.K_DOWN,
+    pygame.K_LEFT, pygame.K_RIGHT, pygame.K_LEFT, pygame.K_RIGHT,
+    pygame.K_b, pygame.K_a,
+)
+VELOCIDADE_MATIZ_ARCO_IRIS = 0.12  # graus de matiz por milissegundo (ciclo completo em ~3s)
+DEFASAGEM_MATIZ_ARCO_IRIS = 25  # diferença de matiz entre células vizinhas
+DURACAO_MENSAGEM_EASTER_EGG_MS = 3000
+OFFSET_Y_MENSAGEM_EASTER_EGG = 65
+TEXTO_EASTER_EGG_ATIVADO = "KONAMI CODE ATIVADO!"

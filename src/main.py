@@ -18,6 +18,8 @@ import ctypes
 import os
 import sys
 
+from easter_egg import arco_iris
+
 sys.stdout.reconfigure(encoding='utf-8')
 
 if sys.platform == "win32":
@@ -56,7 +58,7 @@ class Main:
 
         # Estado do jogo ('menu' ou 'jogando')
         self.estado = ESTADO_MENU
-        self.tela_inicial = TelaInicial(self.exibir_superficie, self.iniciar_jogo, self.rede, self.obter_pos_mouse)
+        self.tela_inicial = TelaInicial(self.exibir_superficie, self.iniciar_jogo, self.rede, self.obter_pos_mouse, ao_konami=self.ativar_arco_iris)
         self.tela_fim = TelaFimDeJogo(self.exibir_superficie, ao_revanche=self.pedir_revanche, ao_voltar_inicio=self.pedir_voltar_inicio, obter_pos_mouse=self.obter_pos_mouse)
         self.botao_mudo = BotaoMudo(
             self.exibir_superficie,
@@ -79,6 +81,13 @@ class Main:
         self.previa2 = None
         self.proximas_pecas2 = []
 
+    def ativar_arco_iris(self, enviar_para_rede=True):
+        ''' Liga o easter egg e, se estiver em rede, avisa os outros jogadores '''
+        arco_iris.ativar()
+        self.tela_inicial.mostrar_mensagem_easter_egg()
+        if enviar_para_rede and self.rede.conectado:
+            self.rede.enviar({"tipo": "EASTER_EGG"})
+    
     def iniciar_jogo(self, pecas_eq1=None, pecas_eq2=None):
         if pecas_eq1 and pecas_eq2:
             self.proximas_pecas1 = list(pecas_eq1)
@@ -163,6 +172,7 @@ class Main:
         tipo = msg.get("tipo")
 
         if tipo == "RESULTADO_FINAL":
+            arco_iris.desativar()
             self.tela_fim.definir_resultado(msg.get("pontos_eq1", 0), msg.get("pontos_eq2", 0))
             self.estado = ESTADO_FIM_DE_JOGO
             self._revanche_pedida = False
@@ -181,6 +191,11 @@ class Main:
             self.iniciar_jogo(pecas_eq1=msg.get("pecas_eq1"), pecas_eq2=msg.get("pecas_eq2"))
             return
 
+        if tipo == "EASTER_EGG":
+            if self.estado != ESTADO_FIM_DE_JOGO:
+                self.ativar_arco_iris(enviar_para_rede=False)
+            return
+        
         equipe = msg.get("equipe")
 
         if tipo == "NOVA_PECA":
@@ -266,6 +281,7 @@ class Main:
                 elif self.estado == ESTADO_JOGANDO:
                     if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                         self.estado = ESTADO_MENU
+                        arco_iris.desativar()
                 elif self.estado == ESTADO_FIM_DE_JOGO:
                     self.tela_fim.tratar_evento(evento_traduzido)
 
@@ -284,6 +300,7 @@ class Main:
             if (self.estado == ESTADO_JOGANDO and not self.rede.conectado
                     and self.jogo1 and self.jogo2
                     and self.jogo1.fim_de_jogo and self.jogo2.fim_de_jogo):
+                arco_iris.desativar()
                 self.tela_fim.definir_resultado(self.jogo1.pontos_atuais, self.jogo2.pontos_atuais)
                 self.estado = ESTADO_FIM_DE_JOGO
                 self._revanche_pedida = False
@@ -433,6 +450,7 @@ class Main:
 
 
     def voltar_ao_menu(self):
+        arco_iris.desativar()
         self.estado = ESTADO_MENU
         self._revanche_pedida = False
         self.tela_fim.cancelar_espera_revanche()

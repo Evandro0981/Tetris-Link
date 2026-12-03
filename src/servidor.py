@@ -7,6 +7,8 @@ import time
 
 clientes = []
 
+estado_easter_egg = {"ativo": False}
+
 ultimo_id_peca = {EQUIPE_1: 0, EQUIPE_2: 0}
 
 # Várias threads enviam para o mesmo socket: sem trava, mensagens grandes se misturam
@@ -75,7 +77,10 @@ def lidar_com_cliente(conn, endereco):
                         _voltar_todos_ao_inicio()
 
                     continue
-
+                
+                if tipo == "EASTER_EGG":
+                    estado_easter_egg["ativo"] = True
+                
                 fazer_broadcast(linha + '\n', remetente=conn)
 
                 if tipo == "GRID_SYNC":
@@ -158,6 +163,10 @@ def _iniciar_partida():
                 cliente_conn.sendall(msg_inicio.encode(CODIFICACAO))
         except Exception as e:
             print(f"Erro ao enviar início para o jogador {idx}: {e}")
+        
+        if estado_easter_egg["ativo"]:
+            enviar_para_todos(json.dumps({"tipo": "EASTER_EGG"}) + '\n')
+            estado_easter_egg["ativo"] = False
 
 
 
