@@ -5,7 +5,9 @@ from random import choice
 # componentes
 from gerenciador_musicas import GerenciadorMusicas
 from botao_mudo import BotaoMudo
+from botao_pausa import BotaoPausa
 from tela_fim_de_jogo import TelaFimDeJogo
+from tela_pausa import TelaPausa
 from feedback_texto import FeedbackTexto
 from tela_inicial import TelaInicial
 from tela_nomes import TelaNomes
@@ -69,14 +71,23 @@ class Main:
         )
         self.nomes_exibicao = ["Player 1", "Player 2"]
         self.tela_fim = TelaFimDeJogo(self.exibir_superficie, ao_revanche=self.pedir_revanche, ao_voltar_inicio=self.pedir_voltar_inicio, obter_pos_mouse=self.obter_pos_mouse)
+        self.tela_pausa = TelaPausa(self.exibir_superficie, ao_continuar=self.solicitar_despausar, ao_voltar_inicio=self.pedir_voltar_inicio, obter_pos_mouse=self.obter_pos_mouse)
         self.botao_mudo = BotaoMudo(
             self.exibir_superficie,
             ao_alternar=self.gerenciador_musicas.alternar_mudo,
             esta_mutado=self.gerenciador_musicas.esta_mutado,
             obter_pos_mouse=self.obter_pos_mouse,
         )
+        self.botao_pausa = BotaoPausa(
+            self.exibir_superficie,
+            ao_pausar=self.solicitar_pausa,
+            pode_pausar=lambda: self.estado == ESTADO_JOGANDO,
+            obter_pos_mouse=self.obter_pos_mouse,
+        )
 
         self._revanche_pedida = False
+        self._tempo_pausa_ms = None
+        self._pausa_solicitada = False
 
         # Equipe 1 (Esquerda)
         self.jogo1 = None
@@ -98,10 +109,16 @@ class Main:
             self.rede.enviar({"tipo": "EASTER_EGG"})
 
     def abrir_tela_nomes_1v1(self):
+        self._tempo_pausa_ms = None
+        self._pausa_solicitada = False
+        self.gerenciador_musicas.retomar_musica()
         self.tela_nomes.configurar_1v1()
         self.estado = ESTADO_NOMES
 
     def abrir_tela_nomes_2v2(self, papel, escolhe_nome_equipe=True, total=2):
+        self._tempo_pausa_ms = None
+        self._pausa_solicitada = False
+        self.gerenciador_musicas.retomar_musica()
         self.tela_nomes.configurar_2v2(papel, escolhe_nome_equipe, total)
         self.estado = ESTADO_NOMES
 
@@ -138,6 +155,9 @@ class Main:
         self.previa2 = Previa(offset_x=OFFSET_EQ2, superficie=self.exibir_superficie)
 
         self.estado = ESTADO_JOGANDO
+        self._tempo_pausa_ms = None
+        self._pausa_solicitada = False
+        self.gerenciador_musicas.retomar_musica()
 
         # Tempo de espera ate começar o jogo.
         agora = pygame.time.get_ticks()
@@ -202,6 +222,9 @@ class Main:
 
         if tipo == "RESULTADO_FINAL":
             arco_iris.desativar()
+            self.gerenciador_musicas.retomar_musica()
+            self._tempo_pausa_ms = None
+            self._pausa_solicitada = False
             self.tela_fim.definir_resultado(
                 msg.get("pontos_eq1", 0),
                 msg.get("pontos_eq2", 0),
@@ -210,6 +233,15 @@ class Main:
             )
             self.estado = ESTADO_FIM_DE_JOGO
             self._revanche_pedida = False
+            return
+
+        if tipo == "JOGO_PAUSADO":
+            sou_autor = (msg.get("autor_id") == self.rede.id)
+            self.pausar_jogo(sou_autor=sou_autor)
+            return
+
+        if tipo == "JOGO_DESPAUSADO":
+            self.retomar_jogo()
             return
 
         if tipo == "ESPERA_REVANCHE":
@@ -256,6 +288,9 @@ class Main:
                 self.proximas_pecas1.append(msg.get("peca"))
             elif equipe == EQUIPE_2:
                 self.proximas_pecas2.append(msg.get("peca"))
+            return
+
+        if self.estado == ESTADO_PAUSADO:
             return
 
         # ACAO / GRID_SYNC / FIM_JOGO vão para o tabuleiro da equipe correspondente
@@ -328,6 +363,8 @@ class Main:
                 evento_traduzido = self._traduzir_evento_mouse(event)
                 if self.botao_mudo.tratar_evento(evento_traduzido):
                     continue
+                if self.botao_pausa.tratar_evento(evento_traduzido):
+                    continue
 
                 if self.estado == ESTADO_MENU:
                     self.tela_inicial.tratar_evento(evento_traduzido)
@@ -335,8 +372,9 @@ class Main:
                     self.tela_nomes.tratar_evento(evento_traduzido)
                 elif self.estado == ESTADO_JOGANDO:
                     if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-                        self.estado = ESTADO_MENU
-                        arco_iris.desativar()
+                        self.solicitar_pausa()
+                elif self.estado == ESTADO_PAUSADO:
+                    self.tela_pausa.tratar_evento(evento_traduzido)
                 elif self.estado == ESTADO_FIM_DE_JOGO:
                     self.tela_fim.tratar_evento(evento_traduzido)
 
@@ -372,29 +410,17 @@ class Main:
                 self.tela_nomes.desenhar()
                 
             elif self.estado == ESTADO_JOGANDO:
-                self.desenhar_cabecalhos()
+                self._desenhar_partida(pygame.time.get_ticks(), pausado=False)
 
-                agora = pygame.time.get_ticks()
-
-                if agora < self.inicio_partida_ms:
-                    self.exibir_contangem_inicio(agora);
-                
-                else:
-                    # Desenha Equipe 1 (Esquerda)
-                    self.jogo1.executar()
-                    self.pontuacao1.executar()
-                    self.previa1.executar(self.proximas_pecas1)
-
-                    # Desenha Equipe 2 (Direita)
-                    self.jogo2.executar()
-                    self.pontuacao2.executar()
-                    self.previa2.executar(self.proximas_pecas2) 
-                    # Desenha os feedbacks flutuantes por cima de ambos os tabuleiros
-                    self.feedback.executar(self.exibir_superficie)
+            elif self.estado == ESTADO_PAUSADO:
+                agora_pausa = self._tempo_pausa_ms if self._tempo_pausa_ms is not None else pygame.time.get_ticks()
+                self._desenhar_partida(agora_pausa, pausado=True)
+                self.tela_pausa.desenhar()
 
             elif self.estado == ESTADO_FIM_DE_JOGO:
                 self.tela_fim.desenhar()
 
+            self.botao_pausa.desenhar()
             self.botao_mudo.desenhar()
 
             largura_janela, altura_janela = self.janela.get_size()
@@ -512,6 +538,81 @@ class Main:
         self.tela_fim.marcar_revanche_clicada()
 
 
+    def _desenhar_partida(self, agora, pausado=False):
+        self.desenhar_cabecalhos()
+
+        if agora < self.inicio_partida_ms:
+            self.exibir_contangem_inicio(agora)
+        else:
+            # Desenha Equipe 1 (Esquerda)
+            self.jogo1.executar(pausado=pausado)
+            self.pontuacao1.executar()
+            self.previa1.executar(self.proximas_pecas1)
+
+            # Desenha Equipe 2 (Direita)
+            self.jogo2.executar(pausado=pausado)
+            self.pontuacao2.executar()
+            self.previa2.executar(self.proximas_pecas2)
+
+            # Desenha os feedbacks flutuantes por cima de ambos os tabuleiros
+            if pausado:
+                self.feedback.desenhar(self.exibir_superficie)
+            else:
+                self.feedback.executar(self.exibir_superficie)
+
+    def solicitar_pausa(self):
+        if self.estado != ESTADO_JOGANDO:
+            return
+        if self.rede and self.rede.conectado:
+            if not self._pausa_solicitada:
+                self._pausa_solicitada = True
+                self.rede.enviar({"tipo": "PAUSAR_JOGO", "id": self.rede.id})
+        else:
+            self.pausar_jogo(sou_autor=True)
+
+    def solicitar_despausar(self):
+        if self.estado != ESTADO_PAUSADO:
+            return
+        if self.rede and self.rede.conectado:
+            self.rede.enviar({"tipo": "DESPAUSAR_JOGO", "id": self.rede.id})
+        else:
+            self.retomar_jogo()
+
+    def pausar_jogo(self, sou_autor=True):
+        if self.estado != ESTADO_JOGANDO:
+            return
+        self._pausa_solicitada = False
+        self._tempo_pausa_ms = pygame.time.get_ticks()
+        if self.jogo1:
+            self.jogo1.pausar()
+        if self.jogo2:
+            self.jogo2.pausar()
+        self.feedback.pausar()
+        self.gerenciador_musicas.pausar_musica()
+        self.tela_pausa.definir_autor(sou_autor)
+        self.estado = ESTADO_PAUSADO
+
+    def retomar_jogo(self):
+        if self.estado != ESTADO_PAUSADO:
+            return
+        agora = pygame.time.get_ticks()
+        if self._tempo_pausa_ms is not None:
+            duracao_pausa = agora - self._tempo_pausa_ms
+            self.inicio_contagem_ms += duracao_pausa
+            self.inicio_partida_ms += duracao_pausa
+            self._tempo_pausa_ms = None
+        if self.jogo1:
+            self.jogo1.retomar()
+        if self.jogo2:
+            self.jogo2.retomar()
+        self.feedback.retomar()
+        self.gerenciador_musicas.retomar_musica()
+        try:
+            pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_ARROW)
+        except Exception:
+            pass
+        self.estado = ESTADO_JOGANDO
+
     def pedir_voltar_inicio(self):
         if self.rede.conectado:
             self.rede.enviar({"tipo": "VOLTAR_INICIO", "id": self.rede.id})
@@ -521,8 +622,11 @@ class Main:
 
     def voltar_ao_menu(self):
         arco_iris.desativar()
+        self.gerenciador_musicas.retomar_musica()
         self.estado = ESTADO_MENU
         self._revanche_pedida = False
+        self._tempo_pausa_ms = None
+        self._pausa_solicitada = False
         self.tela_fim.cancelar_espera_revanche()
         self.jogo1 = None
         self.jogo2 = None
@@ -531,6 +635,10 @@ class Main:
         self.previa1 = None
         self.previa2 = None
         self.feedback.limpar()
+        try:
+            pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_ARROW)
+        except Exception:
+            pass
 
     def disparar_feedback_linhas(self, equipe_num, numero_linhas):
         texto, cor = FEEDBACK_LINHAS.get(numero_linhas, (f'+{numero_linhas} LINHAS!', AMARELO))

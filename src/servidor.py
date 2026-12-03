@@ -14,6 +14,12 @@ ultimo_id_peca = {EQUIPE_1: 0, EQUIPE_2: 0}
 # Várias threads enviam para o mesmo socket: sem trava, mensagens grandes se misturam
 trava_envio = threading.Lock()
 trava_nomes = threading.Lock()
+trava_pausa = threading.Lock()
+estado_pausa = {
+    "pausado": False,
+    "autor_id": None,
+    "autor_conn": None,
+}
 estado_nomes = {
     "em_selecao": False,
     "confirmados": set(),
@@ -54,6 +60,32 @@ def lidar_com_cliente(conn, endereco):
                     continue
 
                 tipo = msg.get("tipo")
+
+                if tipo == "PAUSAR_JOGO":
+                    with trava_pausa:
+                        ja_pausado = estado_pausa["pausado"]
+                        if not ja_pausado:
+                            estado_pausa["pausado"] = True
+                            estado_pausa["autor_id"] = msg.get("id")
+                            estado_pausa["autor_conn"] = conn
+                    if not ja_pausado:
+                        enviar_para_todos(json.dumps({
+                            "tipo": "JOGO_PAUSADO",
+                            "autor_id": msg.get("id")
+                        }) + '\n')
+                    continue
+
+                if tipo == "DESPAUSAR_JOGO":
+                    with trava_pausa:
+                        pode_despausar = estado_pausa["pausado"] and (
+                            msg.get("id") == estado_pausa["autor_id"]
+                            or conn == estado_pausa["autor_conn"]
+                        )
+                        if pode_despausar:
+                            _resetar_estado_pausa()
+                    if pode_despausar:
+                        enviar_para_todos(json.dumps({"tipo": "JOGO_DESPAUSADO"}) + '\n')
+                    continue
                 
                 if tipo == "CONFIRMAR_NOMES":
                     with trava_nomes:
@@ -115,9 +147,21 @@ def lidar_com_cliente(conn, endereco):
                             _iniciar_partida()
 
                     elif tipo == "VOLTAR_INICIO":
-                        _voltar_todos_ao_inicio()
+                        with trava_pausa:
+                            permitido = (
+                                not estado_pausa["pausado"]
+                                or msg.get("id") == estado_pausa["autor_id"]
+                                or conn == estado_pausa["autor_conn"]
+                            )
+                        if permitido:
+                            _voltar_todos_ao_inicio()
 
                     continue
+
+                if tipo in ("ACAO", "SOLICITAR_ATAQUE", "LINHA_ATAQUE", "FIM_JOGO"):
+                    with trava_pausa:
+                        if estado_pausa["pausado"]:
+                            continue
                 
                 if tipo == "EASTER_EGG":
                     estado_easter_egg["ativo"] = True
@@ -142,11 +186,16 @@ def lidar_com_cliente(conn, endereco):
             break
 
     print(f"[DESCONECTADO] Cliente {endereco} desconectou.")
-    fim_de_jogo['total_jogadores'] = len(clientes)
+    despausar_por_desconexao = False
+    with trava_pausa:
+        if estado_pausa["pausado"] and estado_pausa["autor_conn"] == conn:
+            _resetar_estado_pausa()
+            despausar_por_desconexao = True
 
     with trava_envio:
         if conn in clientes:
             clientes.remove(conn)
+    fim_de_jogo['total_jogadores'] = len(clientes)
     conn.close()
 
     with trava_nomes:
@@ -155,6 +204,8 @@ def lidar_com_cliente(conn, endereco):
         estado_nomes["confirmados"].clear()
     if estava_em_selecao:
         _voltar_todos_ao_inicio()
+    elif despausar_por_desconexao:
+        enviar_para_todos(json.dumps({"tipo": "JOGO_DESPAUSADO"}) + '\n')
 
 def fazer_broadcast(mensagem, remetente):
     dados = mensagem.encode(CODIFICACAO)
@@ -177,11 +228,18 @@ def enviar_para_todos(mensagem):
             except Exception:
                 pass
 
+def _resetar_estado_pausa():
+    estado_pausa["pausado"] = False
+    estado_pausa["autor_id"] = None
+    estado_pausa["autor_conn"] = None
+
 def _resetar_estado_fim_de_jogo():
     fim_de_jogo["pontos"] = {EQUIPE_1: None, EQUIPE_2: None}
     fim_de_jogo["revanche"] = set()
     ultimo_id_peca[EQUIPE_1] = 0
     ultimo_id_peca[EQUIPE_2] = 0
+    with trava_pausa:
+        _resetar_estado_pausa()
     with trava_nomes:
         estado_nomes["em_selecao"] = False
         estado_nomes["confirmados"].clear()
@@ -220,6 +278,8 @@ def _enviar_tela_nomes():
 
 def _iniciar_partida(atribuicoes_fixas=None):
     """Sorteia novos papéis/peças e envia INICIAR_JOGO para todos."""
+    with trava_pausa:
+        _resetar_estado_pausa()
     if atribuicoes_fixas:
         atribuicoes = list(atribuicoes_fixas)
     else:
