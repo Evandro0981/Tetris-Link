@@ -238,6 +238,16 @@ class Jogo:
         for temporizador in self.temporizadores.values():
             temporizador.atualizar()
 
+    def pausar(self):
+        """Pausa os temporizadores da partida preservando o tempo restante."""
+        for temporizador in self.temporizadores.values():
+            temporizador.pausar()
+
+    def retomar(self):
+        """Retoma os temporizadores da partida a partir do instante em que pararam."""
+        for temporizador in self.temporizadores.values():
+            temporizador.retomar()
+
     def desenhar_grade(self):
         for coluna in range(1, COLUNAS):
             x = coluna * TAMANHO_CELULA
@@ -249,8 +259,8 @@ class Jogo:
 
         self.superficie.blit(self.superficie_linha, (0, 0))
 
-    def executar(self):
-        if not self.fim_de_jogo:
+    def executar(self, pausado=False):
+        if not self.fim_de_jogo and not pausado:
             self.input()
             self.atualizar_temporizador()
             self.sprites.update()

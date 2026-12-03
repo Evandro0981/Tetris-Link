@@ -16,6 +16,7 @@ class TelaFimDeJogo:
         self.fonte = pygame.font.Font(None, TAMANHO_FONTE_PADRAO_FIM)
 
         self.pontos = {'Equipe 1': 0, 'Equipe 2': 0}
+        self.nomes = {'Equipe 1': 'Equipe 1', 'Equipe 2': 'Equipe 2'}
         self.vencedor = None
 
         # Estado de espera da revanche
@@ -40,8 +41,12 @@ class TelaFimDeJogo:
     # ------------------------------------------------------------------
     # Chamado pelo Main quando chega RESULTADO_FINAL do servidor
     # ------------------------------------------------------------------
-    def definir_resultado(self, pontos_equipe_1, pontos_equipe_2):
+    def definir_resultado(self, pontos_equipe_1, pontos_equipe_2, nome_equipe_1='Equipe 1', nome_equipe_2='Equipe 2'):
         self.pontos = {'Equipe 1': pontos_equipe_1, 'Equipe 2': pontos_equipe_2}
+        self.nomes = {
+            'Equipe 1': nome_equipe_1 or 'Equipe 1',
+            'Equipe 2': nome_equipe_2 or 'Equipe 2',
+        }
         if pontos_equipe_1 > pontos_equipe_2:
             self.vencedor = 'Equipe 1'
         elif pontos_equipe_2 > pontos_equipe_1:
@@ -85,6 +90,14 @@ class TelaFimDeJogo:
         s = fonte.render(texto, True, cor)
         self.superficie.blit(s, s.get_rect(center=centro))
 
+    def desenhar_texto_ajustado(self, texto, fonte, cor, centro, largura_max):
+        s = fonte.render(texto, True, cor)
+        if s.get_width() > largura_max and s.get_width() > 0:
+            escala = largura_max / s.get_width()
+            nova_altura = max(1, int(s.get_height() * escala))
+            s = pygame.transform.smoothscale(s, (largura_max, nova_altura))
+        self.superficie.blit(s, s.get_rect(center=centro))
+
     def desenhar_botao(self, rect, texto, ativo=True):
         if not ativo:
             cor = CINZA_BOTAO_DESABILITADO
@@ -101,18 +114,20 @@ class TelaFimDeJogo:
 
         self.desenhar_texto_centralizado(TEXTO_FIM_JOGO, self.fonte_titulo, BRANCO, (centro_x, 150))
         if self.vencedor:
-            self.desenhar_texto_centralizado(f'{self.vencedor} venceu!', self.fonte_vencedor, DOURADO, (centro_x, 215))
+            nome_vencedor = self.nomes.get(self.vencedor, self.vencedor)
+            self.desenhar_texto_centralizado(f'{nome_vencedor} venceu!', self.fonte_vencedor, DOURADO, (centro_x, 215))
         else:
             self.desenhar_texto_centralizado(TEXTO_EMPATE, self.fonte_vencedor, DOURADO, (centro_x, 215))
 
-        for nome, rect in self.rects_cartoes.items():
-            eh_vencedor = (nome == self.vencedor)
+        for chave, rect in self.rects_cartoes.items():
+            eh_vencedor = (chave == self.vencedor)
+            nome_exibicao = self.nomes.get(chave, chave)
             pygame.draw.rect(self.superficie, COR_FUNDO, rect)
             pygame.draw.rect(self.superficie, DOURADO if eh_vencedor else BRANCO,
                              rect, ESPESSURA_BORDA_CARTAO_VENCEDOR if eh_vencedor else ESPESSURA_BORDA_CARTAO_NORMAL,
                              RAIO_BORDA_CARTAO_FIM)
-            self.desenhar_texto_centralizado(nome, self.fonte_equipe, BRANCO, (rect.centerx, rect.y + 45))
-            self.desenhar_texto_centralizado(str(self.pontos[nome]), self.fonte_pontos,
+            self.desenhar_texto_ajustado(nome_exibicao, self.fonte_equipe, BRANCO, (rect.centerx, rect.y + 45), rect.width - 20)
+            self.desenhar_texto_centralizado(str(self.pontos[chave]), self.fonte_pontos,
                                              DOURADO if eh_vencedor else BRANCO, (rect.centerx, rect.y + 105))
             self.desenhar_texto_centralizado(TEXTO_PONTOS_SUFFIX, self.fonte, CINZA_CLARO, (rect.centerx, rect.y + 150))
 

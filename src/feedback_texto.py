@@ -33,13 +33,27 @@ class MensagemFeedback:
         self.duracao = duracao
         self.distancia_subida = distancia_subida
         self.tempo_inicio = pygame.time.get_ticks()
+        self.tempo_pausa = None
         self.finalizado = False
 
         self.fonte = fonte if fonte else carregar_fonte(tamanho)
         self.pos_x = posicao[0]
         self.pos_y = posicao[1]
 
+    def pausar(self):
+        """Congela a animação do feedback no instante da pausa."""
+        if self.tempo_pausa is None:
+            self.tempo_pausa = pygame.time.get_ticks()
+
+    def retomar(self):
+        """Compensa o tempo em que a animação permaneceu pausada."""
+        if self.tempo_pausa is not None:
+            self.tempo_inicio += pygame.time.get_ticks() - self.tempo_pausa
+            self.tempo_pausa = None
+
     def atualizar(self):
+        if self.tempo_pausa is not None:
+            return
         tempo_decorrido = pygame.time.get_ticks() - self.tempo_inicio
         if tempo_decorrido >= self.duracao:
             self.finalizado = True
@@ -48,7 +62,8 @@ class MensagemFeedback:
         if self.finalizado:
             return
 
-        tempo_decorrido = pygame.time.get_ticks() - self.tempo_inicio
+        agora = self.tempo_pausa if self.tempo_pausa is not None else pygame.time.get_ticks()
+        tempo_decorrido = agora - self.tempo_inicio
         progresso = min(1.0, max(0.0, tempo_decorrido / self.duracao))
 
         # Efeito de subida com desaceleração (ease-out)
@@ -109,6 +124,14 @@ class FeedbackTexto:
     def executar(self, superficie):
         self.atualizar()
         self.desenhar(superficie)
+
+    def pausar(self):
+        for msg in self.mensagens:
+            msg.pausar()
+
+    def retomar(self):
+        for msg in self.mensagens:
+            msg.retomar()
 
     def limpar(self):
         self.mensagens.clear()
