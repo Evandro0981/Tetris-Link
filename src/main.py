@@ -8,6 +8,7 @@ from botao_mudo import BotaoMudo
 from tela_fim_de_jogo import TelaFimDeJogo
 from feedback_texto import FeedbackTexto
 from tela_inicial import TelaInicial
+from tela_nomes import TelaNomes
 from pontuacao import Pontuacao
 from rede import ClienteRede
 from previa import Previa
@@ -56,9 +57,18 @@ class Main:
         # Conexão de Rede
         self.rede = ClienteRede()
 
-        # Estado do jogo ('menu' ou 'jogando')
+        
         self.estado = ESTADO_MENU
-        self.tela_inicial = TelaInicial(self.exibir_superficie, self.iniciar_jogo, self.rede, self.obter_pos_mouse, ao_konami=self.ativar_arco_iris)
+        self.tela_inicial = TelaInicial(self.exibir_superficie, self.abrir_tela_nomes_1v1, self.rede, self.obter_pos_mouse, ao_konami=self.ativar_arco_iris)
+        self.tela_nomes = TelaNomes(
+            self.exibir_superficie,
+            ao_confirmar_1v1=self.confirmar_nomes_1v1,
+            ao_confirmar_2v2=self.confirmar_nomes_2v2,
+            ao_voltar=self.pedir_voltar_inicio,
+            obter_pos_mouse=self.obter_pos_mouse,
+            ao_konami=self.ativar_arco_iris,
+        )
+        self.nomes_exibicao = ["Player 1", "Player 2"]
         self.tela_fim = TelaFimDeJogo(self.exibir_superficie, ao_revanche=self.pedir_revanche, ao_voltar_inicio=self.pedir_voltar_inicio, obter_pos_mouse=self.obter_pos_mouse)
         self.botao_mudo = BotaoMudo(
             self.exibir_superficie,
@@ -87,7 +97,27 @@ class Main:
         self.tela_inicial.mostrar_mensagem_easter_egg()
         if enviar_para_rede and self.rede.conectado:
             self.rede.enviar({"tipo": "EASTER_EGG"})
-    
+
+    def abrir_tela_nomes_1v1(self):
+        self.tela_nomes.configurar_1v1()
+        self.estado = ESTADO_NOMES
+
+    def abrir_tela_nomes_2v2(self, papel, escolhe_nome_equipe=True, total=2):
+        self.tela_nomes.configurar_2v2(papel, escolhe_nome_equipe, total)
+        self.estado = ESTADO_NOMES
+
+    def confirmar_nomes_1v1(self, nomes):
+        self.nomes_exibicao = list(nomes)
+        self.iniciar_jogo()
+
+    def confirmar_nomes_2v2(self, nome_equipe):
+        if self.rede.conectado:
+            self.rede.enviar({
+                "tipo": "CONFIRMAR_NOMES",
+                "id": self.rede.id,
+                "nome_equipe": nome_equipe,
+            })
+
     def iniciar_jogo(self, pecas_eq1=None, pecas_eq2=None):
         if pecas_eq1 and pecas_eq2:
             self.proximas_pecas1 = list(pecas_eq1)
@@ -173,7 +203,12 @@ class Main:
 
         if tipo == "RESULTADO_FINAL":
             arco_iris.desativar()
-            self.tela_fim.definir_resultado(msg.get("pontos_eq1", 0), msg.get("pontos_eq2", 0))
+            self.tela_fim.definir_resultado(
+                msg.get("pontos_eq1", 0),
+                msg.get("pontos_eq2", 0),
+                msg.get("nome_eq1", self.nomes_exibicao[0]),
+                msg.get("nome_eq2", self.nomes_exibicao[1]),
+            )
             self.estado = ESTADO_FIM_DE_JOGO
             self._revanche_pedida = False
             return
@@ -186,8 +221,27 @@ class Main:
             self.voltar_ao_menu()
             return
 
+        if tipo == "TELA_NOMES":
+            self.rede.papel = msg.get("papel")
+            self.rede.id = msg.get("id")
+            self.abrir_tela_nomes_2v2(
+                self.rede.papel,
+                msg.get("escolhe_nome_equipe", False),
+                msg.get("total", 2),
+            )
+            return
+
+        if tipo == "ESPERA_INICIO":
+            self.tela_nomes.definir_espera_inicio(
+                msg.get("confirmados", 0),
+                msg.get("total", 2),
+            )
+            return
+
         if tipo == "INICIAR_JOGO":
             self._revanche_pedida = False
+            if msg.get("nome_eq1") and msg.get("nome_eq2"):
+                self.nomes_exibicao = [msg["nome_eq1"], msg["nome_eq2"]]
             self.iniciar_jogo(pecas_eq1=msg.get("pecas_eq1"), pecas_eq2=msg.get("pecas_eq2"))
             return
 
@@ -278,6 +332,8 @@ class Main:
 
                 if self.estado == ESTADO_MENU:
                     self.tela_inicial.tratar_evento(evento_traduzido)
+                elif self.estado == ESTADO_NOMES:
+                    self.tela_nomes.tratar_evento(evento_traduzido)
                 elif self.estado == ESTADO_JOGANDO:
                     if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                         self.estado = ESTADO_MENU
@@ -301,13 +357,21 @@ class Main:
                     and self.jogo1 and self.jogo2
                     and self.jogo1.fim_de_jogo and self.jogo2.fim_de_jogo):
                 arco_iris.desativar()
-                self.tela_fim.definir_resultado(self.jogo1.pontos_atuais, self.jogo2.pontos_atuais)
+                self.tela_fim.definir_resultado(
+                    self.jogo1.pontos_atuais,
+                    self.jogo2.pontos_atuais,
+                    self.nomes_exibicao[0],
+                    self.nomes_exibicao[1],
+                )
                 self.estado = ESTADO_FIM_DE_JOGO
                 self._revanche_pedida = False
                 
             if self.estado == ESTADO_MENU:
                 self.tela_inicial.desenhar()
-
+            
+            elif self.estado == ESTADO_NOMES:
+                self.tela_nomes.desenhar()
+                
             elif self.estado == ESTADO_JOGANDO:
                 self.desenhar_cabecalhos()
 
@@ -394,12 +458,19 @@ class Main:
         pygame.draw.rect(self.exibir_superficie, CINZA_BOTAO, rect_painel, border_radius=RAIO_BORDA_PAINEL_FUNCAO)
         pygame.draw.rect(self.exibir_superficie, CIANO_NEON, rect_painel, width=ESPESSURA_BORDA_PAINEL, border_radius=RAIO_BORDA_PAINEL_FUNCAO)
 
-        numero_equipe = "1" if papel.startswith(EQUIPE_1) else "2"
+        indice_equipe = 0 if papel.startswith(EQUIPE_1) else 1
+        nome_equipe = self.nomes_exibicao[indice_equipe]
         chave_funcao = papel.split('_')[-1]
         nome_funcao = NOMES_FUNCAO.get(chave_funcao, papel)
         texto_teclas = TECLAS_FUNCAO_COUNTDOWN.get(chave_funcao, "")
 
-        surf_equipe = self.fonte_equipe_countdown.render(f"VOCÊ É DA EQUIPE {numero_equipe}", True, CIANO_NEON)
+        surf_equipe = self.fonte_equipe_countdown.render(nome_equipe, True, CIANO_NEON)
+        largura_max = rect_painel.width - 32
+        if surf_equipe.get_width() > largura_max:
+            escala = largura_max / surf_equipe.get_width()
+            surf_equipe = pygame.transform.smoothscale(
+                surf_equipe, (largura_max, max(1, int(surf_equipe.get_height() * escala)))
+            )
         self.exibir_superficie.blit(surf_equipe, surf_equipe.get_rect(center=(centro_x, rect_painel.y + 38)))
 
         ''' Peça do tetris com animação ilustrando a função do jogador '''
