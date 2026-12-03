@@ -77,10 +77,10 @@ def lidar_com_cliente(conn, endereco):
                         _voltar_todos_ao_inicio()
 
                     continue
-                
+
                 if tipo == "EASTER_EGG":
                     estado_easter_egg["ativo"] = True
-                
+
                 fazer_broadcast(linha + '\n', remetente=conn)
 
                 if tipo == "GRID_SYNC":
@@ -137,6 +137,7 @@ def _resetar_estado_fim_de_jogo():
     ultimo_id_peca[EQUIPE_2] = 0
 
 def _iniciar_partida():
+    _resetar_estado_fim_de_jogo()
     """Sorteia novos papéis/peças e envia INICIAR_JOGO para todos (revanche)."""
     papeis_eq1 = list(PAPEIS_EQUIPE_1)
     random.shuffle(papeis_eq1)
@@ -163,7 +164,7 @@ def _iniciar_partida():
                 cliente_conn.sendall(msg_inicio.encode(CODIFICACAO))
         except Exception as e:
             print(f"Erro ao enviar início para o jogador {idx}: {e}")
-        
+
         if estado_easter_egg["ativo"]:
             enviar_para_todos(json.dumps({"tipo": "EASTER_EGG"}) + '\n')
             estado_easter_egg["ativo"] = False
