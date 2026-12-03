@@ -13,7 +13,13 @@ ultimo_id_peca = {EQUIPE_1: 0, EQUIPE_2: 0}
 
 # Várias threads enviam para o mesmo socket: sem trava, mensagens grandes se misturam
 trava_envio = threading.Lock()
-
+trava_nomes = threading.Lock()
+estado_nomes = {
+    "em_selecao": False,
+    "confirmados": set(),
+    "atribuicoes": [],
+    "nomes_equipes": {EQUIPE_1: "Equipe 1", EQUIPE_2: "Equipe 2"},
+}
 # Estado global do fim de partida
 fim_de_jogo = {
     "pontos": {EQUIPE_1: None, EQUIPE_2: None},
@@ -48,6 +54,37 @@ def lidar_com_cliente(conn, endereco):
                     continue
 
                 tipo = msg.get("tipo")
+                
+                if tipo == "CONFIRMAR_NOMES":
+                    with trava_nomes:
+                        if not estado_nomes["em_selecao"]:
+                            continue
+                        jogador_id = msg.get("id")
+                        if jogador_id not in (0, 2):
+                            continue
+                        equipe_escolhida = EQUIPE_1 if jogador_id == 0 else EQUIPE_2
+                        padrao = "Equipe 1" if equipe_escolhida == EQUIPE_1 else "Equipe 2"
+                        nome_equipe = str(msg.get("nome_equipe", "")).strip()[:20] or padrao
+                        estado_nomes["nomes_equipes"][equipe_escolhida] = nome_equipe
+                        estado_nomes["confirmados"].add(equipe_escolhida)
+                        confirmados = len(estado_nomes["confirmados"])
+                        pronto = (
+                            confirmados >= 2
+                            and len(clientes) >= MAX_JOGADORES_MULTIPLAYER
+                        )
+                        atribuicoes = list(estado_nomes["atribuicoes"]) if pronto else None
+                        if pronto:
+                            estado_nomes["em_selecao"] = False
+                            estado_nomes["confirmados"].clear()
+
+                    enviar_para_todos(json.dumps({
+                        "tipo": "ESPERA_INICIO",
+                        "confirmados": confirmados,
+                        "total": 2,
+                    }) + '\n')
+                    if pronto:
+                        _iniciar_partida(atribuicoes)
+                    continue
 
                 if tipo in ("FIM_JOGO_REPORT", "PEDIR_REVANCHE", "VOLTAR_INICIO"):
                     if tipo == "FIM_JOGO_REPORT":
@@ -55,10 +92,14 @@ def lidar_com_cliente(conn, endereco):
                         fim_de_jogo["pontos"][equipe] = msg.get("pontos", 0)
 
                         if all(v is not None for v in fim_de_jogo["pontos"].values()):
+                            with trava_nomes:
+                                nomes_eq = dict(estado_nomes["nomes_equipes"])
                             enviar_para_todos(json.dumps({
                                 "tipo": "RESULTADO_FINAL",
                                 "pontos_eq1": fim_de_jogo["pontos"][EQUIPE_1],
                                 "pontos_eq2": fim_de_jogo["pontos"][EQUIPE_2],
+                                "nome_eq1": nomes_eq.get(EQUIPE_1, "Equipe 1"),
+                                "nome_eq2": nomes_eq.get(EQUIPE_2, "Equipe 2"),
                             }) + '\n')
 
                     elif tipo == "PEDIR_REVANCHE":
@@ -108,6 +149,12 @@ def lidar_com_cliente(conn, endereco):
             clientes.remove(conn)
     conn.close()
 
+    with trava_nomes:
+        estava_em_selecao = estado_nomes["em_selecao"]
+        estado_nomes["em_selecao"] = False
+        estado_nomes["confirmados"].clear()
+    if estava_em_selecao:
+        _voltar_todos_ao_inicio()
 
 def fazer_broadcast(mensagem, remetente):
     dados = mensagem.encode(CODIFICACAO)
@@ -135,9 +182,13 @@ def _resetar_estado_fim_de_jogo():
     fim_de_jogo["revanche"] = set()
     ultimo_id_peca[EQUIPE_1] = 0
     ultimo_id_peca[EQUIPE_2] = 0
+    with trava_nomes:
+        estado_nomes["em_selecao"] = False
+        estado_nomes["confirmados"].clear()
+        estado_nomes["nomes_equipes"] = {EQUIPE_1: "Equipe 1", EQUIPE_2: "Equipe 2"}
 
-def _iniciar_partida():
-    """Sorteia novos papéis/peças e envia INICIAR_JOGO para todos (revanche)."""
+def _enviar_tela_nomes():
+    """Envia a tela de inserção de nomes e equipes após validar os 4 jogadores."""
     papeis_eq1 = list(PAPEIS_EQUIPE_1)
     random.shuffle(papeis_eq1)
 
@@ -145,9 +196,46 @@ def _iniciar_partida():
     random.shuffle(papeis_eq2)
 
     atribuicoes = [papeis_eq1[0], papeis_eq1[1], papeis_eq2[0], papeis_eq2[1]]
+    with trava_nomes:
+        estado_nomes["em_selecao"] = True
+        estado_nomes["confirmados"].clear()
+        estado_nomes["atribuicoes"] = list(atribuicoes)
+        estado_nomes["nomes_equipes"] = {EQUIPE_1: "Equipe 1", EQUIPE_2: "Equipe 2"}
+
+    for idx, cliente_conn in enumerate(list(clientes)):
+        msg_nomes = json.dumps({
+            "tipo": "TELA_NOMES",
+            "papel": atribuicoes[idx],
+            "id": idx,
+            "escolhe_nome_equipe": idx in (0, 2),
+            "total": 2,
+        }) + '\n'
+        try:
+            with trava_envio:
+                cliente_conn.sendall(msg_nomes.encode(CODIFICACAO))
+        except Exception as e:
+            print(f"Erro ao enviar tela de nomes para o jogador {idx}: {e}")
+
+
+
+def _iniciar_partida(atribuicoes_fixas=None):
+    """Sorteia novos papéis/peças e envia INICIAR_JOGO para todos."""
+    if atribuicoes_fixas:
+        atribuicoes = list(atribuicoes_fixas)
+    else:
+        papeis_eq1 = list(PAPEIS_EQUIPE_1)
+        random.shuffle(papeis_eq1)
+
+        papeis_eq2 = list(PAPEIS_EQUIPE_2)
+        random.shuffle(papeis_eq2)
+
+        atribuicoes = [papeis_eq1[0], papeis_eq1[1], papeis_eq2[0], papeis_eq2[1]]
 
     pecas_iniciais_eq1 = [random.choice(list(TETROMINOS.keys())) for _ in range(TOTAL_PECAS_SORTEADAS)]
     pecas_iniciais_eq2 = [random.choice(list(TETROMINOS.keys())) for _ in range(TOTAL_PECAS_SORTEADAS)]
+
+    with trava_nomes:
+        nomes_eq = dict(estado_nomes["nomes_equipes"])
 
     for idx, cliente_conn in enumerate(list(clientes)):
         msg_inicio = json.dumps({
@@ -155,7 +243,9 @@ def _iniciar_partida():
             "papel": atribuicoes[idx],
             "id": idx,
             "pecas_eq1": pecas_iniciais_eq1,
-            "pecas_eq2": pecas_iniciais_eq2
+            "pecas_eq2": pecas_iniciais_eq2,
+            "nome_eq1": nomes_eq.get(EQUIPE_1, "Equipe 1"),
+            "nome_eq2": nomes_eq.get(EQUIPE_2, "Equipe 2"),
         }) + '\n'
 
         try:
@@ -198,10 +288,10 @@ def iniciar_servidor():
         thread.start()
 
         if len(clientes) == MAX_JOGADORES_MULTIPLAYER:
-            print("[SERVIDOR CHEIO] 4 jogadores conectados. Sorteando funções e gerando peças...")
+            print("[SERVIDOR CHEIO] 4 jogadores conectados. Enviando tela de nomes...")
             ultimo_id_peca = {EQUIPE_1: 0, EQUIPE_2: 0}
 
-            _iniciar_partida()
+            _enviar_tela_nomes()
 
 if __name__ == "__main__":
     iniciar_servidor()
