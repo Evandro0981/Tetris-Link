@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TetraLink — Tetris Multiplayer 2vs2 em Rede via Sockets</title>
+  <meta
+    name="description"
+    content="TetraLink é um jogo multiplayer cooperativo e competitivo de Tetris para 4 jogadores em rede via TCP Sockets, desenvolvido em Python e Pygame na disciplina de Sistemas Distribuídos do IF Sudeste MG."
+  />
+  <link rel="icon" type="image/png" href="src/img/icon.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="dither-canvas" aria-hidden="true"></canvas>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#topo" class="brand" aria-label="TetraLink — Início">
+        <img src="src/img/icon.png" alt="Ícone TetraLink" class="brand-icon" width="28" height="28" />
+        <span class="brand-name">TETRA-LINK</span>
+        <span class="brand-tag">v2v2 · TCP</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Navegação principal">
+        <a href="#mecanicas">Mecânicas</a>
+        <a href="#demonstracao">Vídeo &amp; Fluxo</a>
+        <a href="#arquitetura">Arquitetura</a>
+      </nav>
+
+      <div class="header-actions">
+        <a
+          href="https://github.com/Evandro0981/Tetris-com-Sistemas-Distribuidos"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn-primary btn-sm"
+        >
+          Repositório GitHub <span aria-hidden="true">↗</span>
+        </a>
+        <button
+          type="button"
+          class="menu-toggle"
+          id="menu-toggle"
+          aria-expanded="false"
+          aria-controls="mobile-nav"
+          aria-label="Abrir menu de navegação"
+        >
+          <span></span><span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-nav" id="mobile-nav" hidden>
+      <a href="#mecanicas">Mecânicas</a>
+      <a href="#demonstracao">Vídeo &amp; Fluxo</a>
+      <a href="#arquitetura">Arquitetura</a>
+      <a
+        href="https://github.com/Evandro0981/Tetris-com-Sistemas-Distribuidos"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Repositório GitHub ↗
+      </a>
+    </div>
+  </header>
+
+  <main id="topo">
+    <!-- HERO ASSIMÉTRICO: ESQUERDA EDITORIAL / DIREITA ARENA INTERATIVA 2VS2 -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span>IF SUDESTE MG · BARBACENA · SISTEMAS DISTRIBUÍDOS</span>
+          </div>
+
+          <div class="hero-logo-wrap">
+            <img
+              src="src/img/logo.png"
+              alt="Logotipo oficial TETRA-LINK"
+              class="hero-logo"
+              width="420"
+              height="108"
+            />
+          </div>
+
+          <h1 class="two-tone hero-title">
+            Dois jogadores por tabuleiro.
+            <span>Quatro mentes sincronizadas em rede.</span>
+          </h1>
+
+          <p class="hero-lead">
+            No <strong>TetraLink</strong>, cada dupla divide o controle da mesma peça em tempo real via
+            <strong>TCP Sockets</strong>: um jogador domina o movimento lateral e a queda; o outro decide a rotação.
+            Complete linhas para pontuar e enviar blocos de ataque à base adversária.
+          </p>
+
+          <div class="hero-cta-row">
+            <a href="#demonstracao" class="btn btn-primary">
+              Ver Demonstração &amp; Vídeo <span aria-hidden="true">→</span>
+            </a>
+            <a href="#arquitetura" class="btn btn-ghost">
+              Arquitetura &amp; Protocolo
+            </a>
+          </div>
+
+          <dl class="spec-strip">
+            <div class="spec-item">
+              <dt>Jogadores</dt>
+              <dd>4 em rede (2v2) · 2 local (1v1)</dd>
+            </div>
+            <div class="spec-item">
+              <dt>Protocolo</dt>
+              <dd>TCP/IP · Porta <code>5555</code> · JSON</dd>
+            </div>
+            <div class="spec-item">
+              <dt>Stack</dt>
+              <dd>Python · Pygame · Threading</dd>
+            </div>
+          </dl>
+        </div>
+
+        <!-- ARENA INTERATIVA AO VIVO -->
+        <div class="hero-arena-frame frame" aria-label="Simulador interativo de partida 2vs2">
+          <div class="panel arena-panel">
+            <div class="arena-topbar">
+              <div class="arena-status">
+                <span class="live-pip" id="sim-pip" aria-hidden="true"></span>
+                <span class="mono-label" id="sim-mode-label">SIMULAÇÃO 2VS2 AO VIVO</span>
+              </div>
+              <div class="arena-controls-top">
+                <button type="button" class="chip-btn is-active" id="btn-sim-auto">Auto Demo</button>
+                <button type="button" class="chip-btn" id="btn-sim-play">Controlar Eq. 1</button>
+                <button type="button" class="chip-btn" id="btn-sim-attack" title="Simular envio de linha de ataque para Equipe 2">
+                  + Ataque
+                </button>
+              </div>
+            </div>
+
+            <div class="boards-stage">
+              <!-- EQUIPE 1 -->
+              <div class="team-column">
+                <div class="team-header team-1">
+                  <span>EQUIPE 1 (SUA)</span>
+                  <span class="team-role-pill" id="sim-role-badge">MOV + ROT</span>
+                </div>
+                <div class="board-and-side">
+                  <div class="canvas-wrap">
+                    <canvas id="board-eq1" width="160" height="320" aria-label="Tabuleiro da Equipe 1"></canvas>
+                    <div class="floating-feedback" id="feedback-eq1" aria-live="polite"></div>
+                  </div>
+                  <div class="side-hud">
+                    <div class="hud-box">
+                      <span class="hud-label">PRÓXIMAS</span>
+                      <canvas id="next-eq1" width="56" height="128" aria-label="Próximas peças Equipe 1"></canvas>
+                    </div>
+                    <div class="hud-box hud-metrics">
+                      <div><span>PONTOS</span><span class="metric-val" id="score-eq1">0</span></div>
+                      <div><span>LEVEL</span><span class="metric-val" id="level-eq1">1</span></div>
+                      <div><span>LINHAS</span><span class="metric-val" id="lines-eq1">0</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- EQUIPE 2 -->
+              <div class="team-column">
+                <div class="team-header team-2">
+                  <span>EQUIPE 2 (ADV.)</span>
+                  <span class="team-role-pill">BOT CO-OP</span>
+                </div>
+                <div class="board-and-side">
+                  <div class="canvas-wrap">
+                    <canvas id="board-eq2" width="160" height="320" aria-label="Tabuleiro da Equipe 2"></canvas>
+                    <div class="floating-feedback" id="feedback-eq2" aria-live="polite"></div>
+                  </div>
+                  <div class="side-hud">
+                    <div class="hud-box">
+                      <span class="hud-label">PRÓXIMAS</span>
+                      <canvas id="next-eq2" width="56" height="128" aria-label="Próximas peças Equipe 2"></canvas>
+                    </div>
+                    <div class="hud-box hud-metrics">
+                      <div><span>PONTOS</span><span class="metric-val" id="score-eq2">0</span></div>
+                      <div><span>LEVEL</span><span class="metric-val" id="level-eq2">1</span></div>
+                      <div><span>LINHAS</span><span class="metric-val" id="lines-eq2">0</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="arena-footer">
+              <div class="role-switcher" id="role-switcher" hidden>
+                <span class="mono-label">Papel na dupla:</span>
+                <button type="button" class="chip-btn is-active" data-sim-role="BOTH">Ambos</button>
+                <button type="button" class="chip-btn" data-sim-role="MOVIMENTO">Só Movimento (A/D/S)</button>
+                <button type="button" class="chip-btn" data-sim-role="ROTACAO">Só Rotação (W)</button>
+              </div>
+              <div class="touch-controls" id="touch-controls">
+                <button type="button" class="keycap-btn" data-act="left" aria-label="Mover à esquerda">← / A</button>
+                <button type="button" class="keycap-btn" data-act="rotate" aria-label="Girar peça">↻ W / ↑</button>
+                <button type="button" class="keycap-btn" data-act="down" aria-label="Acelerar queda">↓ / S</button>
+                <button type="button" class="keycap-btn" data-act="right" aria-label="Mover à direita">→ / D</button>
+              </div>
+              <p class="arena-hint" id="arena-hint">
+                Dica: digite o <strong>Konami Code</strong> (<code>↑↑↓↓←→←→BA</code>) para testar o Easter Egg do jogo.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEÇÃO 2: MECÂNICAS & DIVISÃO DE PAPÉIS -->
+    <section class="section" id="mecanicas">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-index">01 / MECÂNICAS E MODOS DE JOGO</span>
+          <h2 class="two-tone">
+            Cooperação forçada em cada peça.
+            <span>Pressão crescente a cada linha completada.</span>
+          </h2>
+          <p class="section-desc">
+            Baseado no clássico 10×20, o TetraLink transforma o controle individual em um exercício de sincronia entre
+            duplas — tanto localmente quanto pela rede.
+          </p>
+        </div>
+
+        <!-- ARSENAL DE TETROMINÓS COM OS SPRITES REAIS DO REPOSITÓRIO -->
+        <div class="frame piece-strip-frame">
+          <div class="panel piece-strip">
+            <div class="piece-strip-meta">
+              <span class="mono-label">ASSETS OFICIAIS · 7 TETROMINÓS</span>
+              <span class="mono-muted">src/graficos/*.png</span>
+            </div>
+            <div class="pieces-row">
+              <div class="piece-card">
+                <img src="src/graficos/T.png" alt="Peça T" width="36" height="24" />
+                <span>T · Roxo</span>
+              </div>
+              <div class="piece-card">
+                <img src="src/graficos/I.png" alt="Peça I" width="14" height="42" />
+                <span>I · Ciano</span>
+              </div>
+              <div class="piece-card">
+                <img src="src/graficos/O.png" alt="Peça O" width="28" height="28" />
+                <span>O · Amarelo</span>
+              </div>
+              <div class="piece-card">
+                <img src="src/graficos/L.png" alt="Peça L" width="26" height="38" />
+                <span>L · Laranja</span>
+              </div>
+              <div class="piece-card">
+                <img src="src/graficos/J.png" alt="Peça J" width="26" height="38" />
+                <span>J · Azul</span>
+              </div>
+              <div class="piece-card">
+                <img src="src/graficos/S.png" alt="Peça S" width="36" height="24" />
+                <span>S · Verde</span>
+              </div>
+              <div class="piece-card">
+                <img src="src/graficos/Z.png" alt="Peça Z" width="36" height="24" />
+                <span>Z · Vermelho</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- GRADE ARQUITETURAL 1PX -->
+        <div class="hairline-grid cols-2">
+          <article class="grid-cell">
+            <div class="cell-head">
+              <span class="cell-tag tag-cyan">MODO 2 VERSUS 2 · REDE TCP</span>
+              <span class="mono-muted">4 computadores · servidor.py</span>
+            </div>
+            <h3>Duplas divididas por função</h3>
+            <p>
+              Quando os 4 jogadores se conectam ao IP configurado na tela inicial, o servidor forma duas equipes
+              (1º e 2º na Equipe 1; 3º e 4º na Equipe 2) e sorteia dentro de cada dupla quem será
+              <strong>MOVIMENTO</strong> e quem será <strong>ROTAÇÃO</strong>.
+            </p>
+            <div class="role-split">
+              <div class="role-box">
+                <div class="role-title">
+                  <span class="pip pip-cyan"></span>
+                  <strong>MOVIMENTO</strong>
+                  <span class="badge">Autoridade</span>
+                </div>
+                <p>Move lateralmente (<code>A/D</code> ou <code>←/→</code>), acelera a queda (<code>S/↓</code>) e sincroniza o tabuleiro.</p>
+              </div>
+              <div class="role-box">
+                <div class="role-title">
+                  <span class="pip pip-gold"></span>
+                  <strong>ROTAÇÃO</strong>
+                  <span class="badge">90°</span>
+                </div>
+                <p>Gira a peça em sentido horário (<code>W</code> ou <code>↑</code>), coordenando encaixes sem controlar a coluna.</p>
+              </div>
+            </div>
+          </article>
+
+          <article class="grid-cell">
+            <div class="cell-head">
+              <span class="cell-tag tag-gold">MODO 1 VERSUS 1 · LOCAL</span>
+              <span class="mono-muted">Mesmo teclado · Offline</span>
+            </div>
+            <h3>Duelo direto sem servidor</h3>
+            <p>
+              Ideal para partidas rápidas no mesmo computador ou treino solo. Cada jogador controla integralmente seu
+              próprio tabuleiro em tempo real até ambos encerrarem, comparando a pontuação final.
+            </p>
+            <div class="controls-table-wrap">
+              <table class="mini-table">
+                <thead>
+                  <tr>
+                    <th>Ação</th>
+                    <th>Equipe 1 (Esq.)</th>
+                    <th>Equipe 2 (Dir.)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Esquerda / Direita</td>
+                    <td><kbd>A</kbd> <kbd>D</kbd></td>
+                    <td><kbd>←</kbd> <kbd>→</kbd></td>
+                  </tr>
+                  <tr>
+                    <td>Girar 90°</td>
+                    <td><kbd>W</kbd></td>
+                    <td><kbd>↑</kbd></td>
+                  </tr>
+                  <tr>
+                    <td>Acelerar queda</td>
+                    <td><kbd>S</kbd></td>
+                    <td><kbd>↓</kbd></td>
+                  </tr>
+                  <tr>
+                    <td>Pausar partida</td>
+                    <td><kbd>Esc</kbd></td>
+                    <td><kbd>Esc</kbd></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="grid-cell">
+            <div class="cell-head">
+              <span class="cell-tag tag-red">ATAQUE ENTRE TABULEIROS</span>
+              <span class="mono-muted">LINHA_ATAQUE · #707070</span>
+            </div>
+            <h3>Linhas limpas viram pressão no rival</h3>
+            <p>
+              Sempre que uma dupla completa uma linha horizontal, a equipe adversária recebe uma
+              <strong>linha cinza de ataque</strong> na base do tabuleiro com buracos em colunas aleatórias,
+              empurrando toda a pilha para cima e encurtando a margem até o topo.
+            </p>
+          </article>
+
+          <article class="grid-cell">
+            <div class="cell-head">
+              <span class="cell-tag tag-green">ACELERAÇÃO &amp; PONTUAÇÃO</span>
+              <span class="mono-muted">Level +1 a cada 3 linhas</span>
+            </div>
+            <h3>Ritmo progressivo e bônus de Tetris</h3>
+            <p>
+              A velocidade inicial de queda (<code>400ms</code>) acelera em <strong>10% por level</strong>
+              (<code>× 0.90</code> a cada 3 linhas). Completar 4 linhas simultâneas rende
+              <strong>1200 × level</strong> — trinta vezes mais que uma linha isolada.
+            </p>
+            <div class="score-pills">
+              <span>1 linha: <strong>40</strong>×lvl</span>
+              <span>2 linhas: <strong>100</strong>×lvl</span>
+              <span>3 linhas: <strong>300</strong>×lvl</span>
+              <span class="is-tetris">4 linhas (TETRIS): <strong>1200</strong>×lvl</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEÇÃO 3: BANNER OFICIAL, VÍDEO DE LANÇAMENTO & FLUXO DE TELAS -->
+    <section class="section" id="demonstracao">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-index">02 / APRESENTAÇÃO E VÍDEO</span>
+          <h2 class="two-tone">
+            Identidade visual arcade e ciclo completo de partida.
+            <span>Do IP na interface gráfica à revanche sincronizada.</span>
+          </h2>
+        </div>
+
+        <!-- BANNER OFICIAL -->
+        <div class="frame banner-frame">
+          <div class="panel banner-panel">
+            <div class="panel-bar">
+              <span class="mono-label">src/img/banner.png</span>
+              <span class="mono-muted">Arte oficial do repositório</span>
+            </div>
+            <div class="banner-stage">
+              <img
+                src="src/img/banner.png"
+                alt="Banner oficial do jogo TetraLink com peças em confronto"
+                class="banner-img"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- VÍDEO DE LANÇAMENTO (SOZINHO) -->
+        <div class="frame video-frame">
+          <div class="panel video-panel">
+            <div class="panel-bar">
+              <span class="mono-label">VÍDEO DE LANÇAMENTO</span>
+            </div>
+            <div class="video-stage"></div>
+          </div>
+        </div>
+
+        <!-- EXPLORADOR INTERATIVO DAS 5 TELAS DO JOGO -->
+        <div class="frame flow-frame">
+          <div class="panel flow-panel">
+            <div class="flow-header">
+              <div>
+                <span class="mono-label">EXPERIÊNCIA IN-GAME · PYGAME UI</span>
+                <h3>Fluxo completo das telas implementadas</h3>
+              </div>
+              <div class="flow-tabs" role="tablist" aria-label="Etapas da partida no TetraLink">
+                <button type="button" class="flow-tab is-active" role="tab" aria-selected="true" data-stage="0">
+                  01. Menu &amp; IP
+                </button>
+                <button type="button" class="flow-tab" role="tab" aria-selected="false" data-stage="1">
+                  02. Nomes
+                </button>
+                <button type="button" class="flow-tab" role="tab" aria-selected="false" data-stage="2">
+                  03. Countdown 10s
+                </button>
+                <button type="button" class="flow-tab" role="tab" aria-selected="false" data-stage="3">
+                  04. Pausa &amp; Áudio
+                </button>
+                <button type="button" class="flow-tab" role="tab" aria-selected="false" data-stage="4">
+                  05. Fim &amp; Revanche
+                </button>
+              </div>
+            </div>
+
+            <div class="flow-body">
+              <div class="flow-detail">
+                <span class="stage-file" id="stage-file">src/tela_inicial.py · src/tela_como_jogar.py</span>
+                <h4 id="stage-title">Tela Inicial com configuração visual de IP e Tutorial</h4>
+                <p id="stage-desc">
+                  Nenhum endereço fica preso no código: o jogador digita o IP do servidor diretamente no campo 3D
+                  (padrão 127.0.0.1), escolhe entre 1 VERSUS 1, 2 VERSUS 2 ou abre o manual paginado COMO JOGAR.
+                </p>
+                <ul class="stage-bullets" id="stage-bullets">
+                  <li>Botões 3D com relevo e feedback visual de conexão em tempo real.</li>
+                  <li>Manual interno dividido em 6 seções com tabelas de controle e dicas.</li>
+                  <li>Detector de Konami Code ativo na tela inicial com sincronização via rede.</li>
+                </ul>
+              </div>
+              <div class="flow-preview" id="stage-preview" aria-hidden="true"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEÇÃO 4: ARQUITETURA DISTRIBUÍDA & PROTOCOLO JSON -->
+    <section class="section" id="arquitetura">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-index">03 / ARQUITETURA DISTRIBUÍDA</span>
+          <h2 class="two-tone">
+            Autoridade determinística por equipe sobre TCP.
+            <span>Sem deriva entre os quatro clientes.</span>
+          </h2>
+          <p class="section-desc">
+            Em jogos em rede, apenas retransmitir teclas causa dessincronização por latência. O TetraLink separa
+            responsabilidades entre <code>servidor.py</code>, <code>rede.py</code> e <code>jogo.py</code>.
+          </p>
+        </div>
+
+        <div class="arch-layout">
+          <div class="hairline-grid cols-1 arch-pillars">
+            <div class="grid-cell">
+              <span class="mono-label">01 · AUTORIDADE POR TABULEIRO (<code>sou_autoridade()</code>)</span>
+              <h3>Quem move simula a gravidade</h3>
+              <p>
+                Em cada dupla, o cliente com papel <code>MOVIMENTO</code> executa a gravidade, checa colisões,
+                calcula pontos e publica <code>GRID_SYNC</code> a cada peça fixada. Os outros três clientes apenas
+                aplicam o estado autoritativo recebido.
+              </p>
+            </div>
+            <div class="grid-cell">
+              <span class="mono-label">02 · BAIXA LATÊNCIA (<code>TCP_NODELAY</code>)</span>
+              <h3>Sem atraso de Nagle e fila thread-safe</h3>
+              <p>
+                Tanto o servidor quanto <code>ClienteRede</code> desativam o algoritmo de Nagle e usam mensagens JSON
+                delimitadas por <code>\n</code>, drenadas em ordem uma vez por frame pelo loop Pygame.
+              </p>
+            </div>
+            <div class="grid-cell">
+              <span class="mono-label">03 · SINCRONIA DE CONCORRÊNCIA</span>
+              <h3>Travas dedicadas no servidor central</h3>
+              <p>
+                Threads independentes por cliente compartilham travas específicas (<code>trava_envio</code>,
+                <code>trava_nomes</code> e <code>trava_pausa</code>) para evitar intercalamento de pacotes e condições
+                de corrida na sala.
+              </p>
+            </div>
+          </div>
+
+          <!-- INSPETOR INTERATIVO DE MENSAGENS DO PROTOCOLO -->
+          <div class="frame protocol-frame">
+            <div class="panel protocol-panel">
+              <div class="panel-bar">
+                <span class="mono-label">INSPETOR DE PROTOCOLO · JSON / TCP :5555</span>
+                <span class="mono-muted">src/servidor.py ↔ src/rede.py</span>
+              </div>
+
+              <div class="protocol-tabs" role="tablist" aria-label="Tipos de mensagem do protocolo">
+                <button type="button" class="proto-tab is-active" data-proto="INICIAR_JOGO">INICIAR_JOGO</button>
+                <button type="button" class="proto-tab" data-proto="ACAO">ACAO</button>
+                <button type="button" class="proto-tab" data-proto="GRID_SYNC">GRID_SYNC</button>
+                <button type="button" class="proto-tab" data-proto="LINHA_ATAQUE">LINHA_ATAQUE</button>
+                <button type="button" class="proto-tab" data-proto="RESULTADO_FINAL">RESULTADO_FINAL</button>
+              </div>
+
+              <div class="protocol-body">
+                <div class="proto-meta">
+                  <span class="proto-dir" id="proto-dir">Servidor → 4 Clientes</span>
+                  <span class="proto-desc" id="proto-desc">
+                    Sorteia os papéis dentro das duplas, define os nomes das equipes e distribui a fila inicial de peças.
+                  </span>
+                </div>
+                <pre class="code-block"><code id="proto-code"></code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <div class="brand">
+          <img src="src/img/icon.png" alt="Ícone TetraLink" class="brand-icon" width="24" height="24" />
+          <span class="brand-name">TETRA-LINK</span>
+        </div>
+        <p>
+          Trabalho Prático de Sistemas Distribuídos · Tecnologia em Sistemas para Internet · IF Sudeste MG,
+          <em>Campus</em> Barbacena.
+        </p>
+      </div>
+
+      <div class="footer-links">
+        <div>
+          <span class="mono-label">NAVEGAÇÃO</span>
+          <a href="#mecanicas">Mecânicas e Controles</a>
+          <a href="#demonstracao">Vídeo &amp; Fluxo de Telas</a>
+          <a href="#arquitetura">Arquitetura TCP</a>
+        </div>
+        <div>
+          <span class="mono-label">REPOSITÓRIO</span>
+          <a
+            href="https://github.com/Evandro0981/Tetris-com-Sistemas-Distribuidos"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub do Projeto ↗
+          </a>
+          <a
+            href="https://github.com/Evandro0981/Tetris-com-Sistemas-Distribuidos/tree/main/src"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Código-fonte (src/) ↗
+          </a>
+        </div>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>Python · Pygame · TCP Sockets · JSON</span>
+      <span>TetraLink · GitHub Pages</span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
