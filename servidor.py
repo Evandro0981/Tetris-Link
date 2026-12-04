@@ -6,6 +6,7 @@ if PASTA_SRC_ABS not in sys.path:
     sys.path.insert(0, PASTA_SRC_ABS)
 
 from config.configuracoes import *
+from ranking import Ranking
 import threading
 import socket
 import random
@@ -22,6 +23,8 @@ ultimo_id_peca = {EQUIPE_1: 0, EQUIPE_2: 0}
 trava_envio = threading.Lock()
 trava_nomes = threading.Lock()
 trava_pausa = threading.Lock()
+trava_fim = threading.Lock()
+ranking_online = Ranking()
 estado_pausa = {
     "pausado": False,
     "autor_id": None,
@@ -38,6 +41,7 @@ fim_de_jogo = {
     "pontos": {EQUIPE_1: None, EQUIPE_2: None},
     "revanche": set(),        # ids dos jogadores que já clicaram
     "total_jogadores": MAX_JOGADORES_MULTIPLAYER,
+    "resultado_enviado": False,
 }
 
 def lidar_com_cliente(conn, endereco):
@@ -128,17 +132,32 @@ def lidar_com_cliente(conn, endereco):
                 if tipo in ("FIM_JOGO_REPORT", "PEDIR_REVANCHE", "VOLTAR_INICIO"):
                     if tipo == "FIM_JOGO_REPORT":
                         equipe = msg.get("equipe")
-                        fim_de_jogo["pontos"][equipe] = msg.get("pontos", 0)
+                        with trava_fim:
+                            fim_de_jogo["pontos"][equipe] = msg.get("pontos", 0)
+                            pronto = (
+                                all(v is not None for v in fim_de_jogo["pontos"].values())
+                                and not fim_de_jogo["resultado_enviado"]
+                            )
+                            if pronto:
+                                fim_de_jogo["resultado_enviado"] = True
+                                pontos_finais = dict(fim_de_jogo["pontos"])
 
-                        if all(v is not None for v in fim_de_jogo["pontos"].values()):
+                        if pronto:
                             with trava_nomes:
                                 nomes_eq = dict(estado_nomes["nomes_equipes"])
+                            nome_eq1 = nomes_eq.get(EQUIPE_1, "Equipe 1")
+                            nome_eq2 = nomes_eq.get(EQUIPE_2, "Equipe 2")
+                            ranking = ranking_online.registrar([
+                                (nome_eq1, pontos_finais[EQUIPE_1]),
+                                (nome_eq2, pontos_finais[EQUIPE_2]),
+                            ])
                             enviar_para_todos(json.dumps({
                                 "tipo": "RESULTADO_FINAL",
-                                "pontos_eq1": fim_de_jogo["pontos"][EQUIPE_1],
-                                "pontos_eq2": fim_de_jogo["pontos"][EQUIPE_2],
-                                "nome_eq1": nomes_eq.get(EQUIPE_1, "Equipe 1"),
-                                "nome_eq2": nomes_eq.get(EQUIPE_2, "Equipe 2"),
+                                "pontos_eq1": pontos_finais[EQUIPE_1],
+                                "pontos_eq2": pontos_finais[EQUIPE_2],
+                                "nome_eq1": nome_eq1,
+                                "nome_eq2": nome_eq2,
+                                "ranking": ranking,
                             }) + '\n')
 
                     elif tipo == "PEDIR_REVANCHE":
@@ -243,6 +262,7 @@ def _resetar_estado_pausa():
 def _resetar_estado_fim_de_jogo():
     fim_de_jogo["pontos"] = {EQUIPE_1: None, EQUIPE_2: None}
     fim_de_jogo["revanche"] = set()
+    fim_de_jogo["resultado_enviado"] = False
     ultimo_id_peca[EQUIPE_1] = 0
     ultimo_id_peca[EQUIPE_2] = 0
     with trava_pausa:

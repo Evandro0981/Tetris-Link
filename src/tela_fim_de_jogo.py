@@ -18,6 +18,8 @@ class TelaFimDeJogo:
         self.pontos = {'Equipe 1': 0, 'Equipe 2': 0}
         self.nomes = {'Equipe 1': 'Equipe 1', 'Equipe 2': 'Equipe 2'}
         self.vencedor = None
+        self.ranking = []
+        self.fonte_ranking = pygame.font.Font(None, 26)
 
         # Estado de espera da revanche
         self.aguardando_revanche = False
@@ -53,10 +55,34 @@ class TelaFimDeJogo:
             self.vencedor = 'Equipe 2'
         else:
             self.vencedor = None
+        self.ranking = []
         self.aguardando_revanche = False
         # Trava o botão de revanche de um jogador específico
         self.ja_cliquei_revanche = False
         self.texto_espera = ""
+
+    def definir_ranking(self, ranking):
+        self.ranking = ranking or []
+
+    def desenhar_ranking(self):
+        if not self.ranking:
+            return
+        x = self.superficie.get_width() - LARGURA_PAINEL_RANKING - 30
+        y = Y_CARTOES_FIM
+
+        titulo = self.fonte.render(TEXTO_RANKING, True, DOURADO)
+        self.superficie.blit(titulo, (x, y))
+        y += 40
+
+        for posicao, item in enumerate(self.ranking, start=1):
+            cor = AMARELO_VIVO if item.get("atual") else CINZA_CLARO
+            nome = str(item.get("nome", ""))[:14]
+            pontos = str(item.get("pontos", 0))
+            texto_nome = self.fonte_ranking.render(f"{posicao}. {nome}", True, cor)
+            texto_pontos = self.fonte_ranking.render(pontos, True, cor)
+            self.superficie.blit(texto_nome, (x, y))
+            self.superficie.blit(texto_pontos, (x + LARGURA_PAINEL_RANKING - texto_pontos.get_width(), y))
+            y += ESPACO_LINHA_RANKING
 
     # ------------------------------------------------------------------
     # Chamado pelo Main quando o servidor avisa que alguém clicou revanche
@@ -140,3 +166,4 @@ class TelaFimDeJogo:
         if self.texto_espera:
             s = self.fonte.render(self.texto_espera, True, AMARELO_VIVO)
             self.superficie.blit(s, s.get_rect(center=(centro_x, Y_TEXTO_ESPERA_FIM)))
+        self.desenhar_ranking()
