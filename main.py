@@ -236,6 +236,7 @@ class Main:
                 msg.get("nome_eq1", self.nomes_exibicao[0]),
                 msg.get("nome_eq2", self.nomes_exibicao[1]),
             )
+            self.tela_fim.definir_ranking(msg.get("ranking", []))
             self.estado = ESTADO_FIM_DE_JOGO
             self._revanche_pedida = False
             return
