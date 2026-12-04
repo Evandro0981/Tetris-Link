@@ -16,7 +16,7 @@
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="web/css/styles.css" />
 </head>
 <body>
   <canvas id="dither-canvas" aria-hidden="true"></canvas>
@@ -397,30 +397,40 @@
           </h2>
         </div>
 
-        <!-- BANNER OFICIAL -->
-        <div class="frame banner-frame">
-          <div class="panel banner-panel">
-            <div class="panel-bar">
-              <span class="mono-label">src/img/banner.png</span>
-              <span class="mono-muted">Arte oficial do repositório</span>
-            </div>
-            <div class="banner-stage">
-              <img
-                src="src/img/banner.png"
-                alt="Banner oficial do jogo TetraLink com peças em confronto"
-                class="banner-img"
-              />
+        <!-- BANNER OFICIAL + VÍDEO DE LANÇAMENTO -->
+        <div class="showcase-split">
+          <div class="frame banner-frame">
+            <div class="panel banner-panel">
+              <div class="panel-bar">
+                <span class="mono-label">src/img/banner.png</span>
+                <span class="mono-muted">Arte oficial do repositório</span>
+              </div>
+              <div class="banner-stage">
+                <img
+                  src="src/img/banner.png"
+                  alt="Banner oficial do jogo TetraLink com peças em confronto"
+                  class="banner-img"
+                />
+              </div>
             </div>
           </div>
-        </div>
 
-        <!-- VÍDEO DE LANÇAMENTO (SOZINHO) -->
-        <div class="frame video-frame">
-          <div class="panel video-panel">
-            <div class="panel-bar">
-              <span class="mono-label">VÍDEO DE LANÇAMENTO</span>
+          <div class="frame video-frame">
+            <div class="panel video-panel">
+              <div class="panel-bar">
+                <span class="mono-label">VÍDEO DE LANÇAMENTO</span>
+              </div>
+              <div class="video-stage">
+                <video
+                  controls
+                  preload="metadata"
+                  playsinline
+                  aria-label="Vídeo de lançamento do jogo TetraLink"
+                >
+                  <source src="web/video/gameplay-preview.mp4" type="video/mp4" />
+                </video>
+              </div>
             </div>
-            <div class="video-stage"></div>
           </div>
         </div>
 
@@ -594,6 +604,6 @@
     </div>
   </footer>
 
-  <script src="app.js"></script>
+  <script src="web/js/app.js"></script>
 </body>
 </html>
