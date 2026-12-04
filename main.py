@@ -1,3 +1,10 @@
+import os
+import sys
+
+PASTA_SRC_ABS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src")
+if PASTA_SRC_ABS not in sys.path:
+    sys.path.insert(0, PASTA_SRC_ABS)
+
 from config.configuracoes import *
 from config.audios import MUSICAS, MUSICA_TEMA
 from random import choice
@@ -18,8 +25,6 @@ from jogo import Jogo
 
 # Deixa o ícone ser exibido corretamente na barra de tarefas do Windows
 import ctypes
-import os
-import sys
 
 from easter_egg import arco_iris
 
@@ -35,7 +40,7 @@ class Main:
         pygame.init()
 
         # Carrega o ícone
-        icone = pygame.image.load(PATH_ICON_GAME)
+        icone = pygame.image.load(os.path.join(PASTA_SRC_ABS, PATH_ICON_GAME))
 
         # Define o ícone da janela
         pygame.display.set_icon(icone)
@@ -442,7 +447,7 @@ class Main:
             self.relogio.tick(FPS)
 
     def _carregar_fontes_countdown(self):
-        caminho_fonte = os.path.join(os.path.dirname(__file__), PASTA_GRAFICOS, ARQUIVO_FONTE_PADRAO)
+        caminho_fonte = os.path.join(PASTA_SRC_ABS, PASTA_GRAFICOS, ARQUIVO_FONTE_PADRAO)
         if os.path.exists(caminho_fonte):
             return (
                 pygame.font.Font(caminho_fonte, TAMANHO_FONTE_EQUIPE_COUNTDOWN),
@@ -454,7 +459,7 @@ class Main:
         )
 
     def _carregar_peca_t(self):
-        caminho_t = os.path.join(os.path.dirname(__file__), PASTA_GRAFICOS, f"T{EXTENSAO_IMAGEM_PECA}")
+        caminho_t = os.path.join(PASTA_SRC_ABS, PASTA_GRAFICOS, f"T{EXTENSAO_IMAGEM_PECA}")
         if not os.path.exists(caminho_t):
             return None
         img = pygame.image.load(caminho_t).convert_alpha()

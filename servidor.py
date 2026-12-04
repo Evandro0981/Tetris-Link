@@ -1,3 +1,10 @@
+import os
+import sys
+
+PASTA_SRC_ABS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src")
+if PASTA_SRC_ABS not in sys.path:
+    sys.path.insert(0, PASTA_SRC_ABS)
+
 from config.configuracoes import *
 import threading
 import socket

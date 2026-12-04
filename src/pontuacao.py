@@ -11,7 +11,7 @@ class Pontuacao:
           self.rect = self.superficie.get_rect(topleft = (pos_x, pos_y))
           
           self.mostrar_superficie = superficie or pygame.display.get_surface()
-          self.fonte = pygame.font.Font(path.join(PASTA_GRAFICOS, ARQUIVO_FONTE_PADRAO), TAMANHO_FONTE_PONTUACAO)
+          self.fonte = pygame.font.Font(path.join(path.dirname(__file__), PASTA_GRAFICOS, ARQUIVO_FONTE_PADRAO), TAMANHO_FONTE_PONTUACAO)
           self.incrementa_altura = self.superficie.get_height() / QUANTIDADE_ITENS_PONTUACAO
 
           self.pontos = 0

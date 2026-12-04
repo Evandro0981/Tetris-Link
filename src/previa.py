@@ -11,7 +11,7 @@ class Previa:
           pos_x = offset_x + ESPACAMENTO + LARGURA_JOGO + ESPACAMENTO
           self.retangulo = self.superficie.get_rect(topleft = (pos_x, ESPACAMENTO))
 
-          self.pecas_por_cima = {peca: load(path.join(PASTA_GRAFICOS, f'{peca}{EXTENSAO_IMAGEM_PECA}')).convert_alpha() for peca in TETROMINOS.keys()}
+          self.pecas_por_cima = {peca: load(path.join(path.dirname(__file__), PASTA_GRAFICOS, f'{peca}{EXTENSAO_IMAGEM_PECA}')).convert_alpha() for peca in TETROMINOS.keys()}
           self.fragmento_altura = self.superficie.get_height() / QUANTIDADE_PECAS_PREVIA
 
      def mostrar_pecas(self, pecas):
