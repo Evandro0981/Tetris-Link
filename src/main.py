@@ -628,6 +628,8 @@ class Main:
         self._tempo_pausa_ms = None
         self._pausa_solicitada = False
         self.tela_fim.cancelar_espera_revanche()
+        self.rede.desconectar()   
+        self.tela_inicial.status_conexao = "" 
         self.jogo1 = None
         self.jogo2 = None
         self.pontuacao1 = None

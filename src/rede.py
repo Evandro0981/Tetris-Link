@@ -34,12 +34,33 @@ class ClienteRede:
             print(f"Erro de conexão: {e}")
             return False
 
+    def desconectar(self):
+        self.conectado = False
+        try:
+            self.cliente.shutdown(socket.SHUT_RDWR)
+        except Exception:
+            pass
+        try:
+            self.cliente.close()
+        except Exception:
+            pass
+        self.cliente = None
+        self.papel = None
+        self.id = None
+        self.buffer = ""
+        with self.trava_mensagens:
+            self.mensagens = []
+
+
+
     def ouvir_servidor(self):
-        while self.conectado:
+        sock = self.cliente 
+        while self.conectado and sock is self.cliente:
             try:
-                dados = self.cliente.recv(MAX_BUFFER_MENSAGEM).decode(CODIFICACAO)
+                dados = sock.recv(MAX_BUFFER_MENSAGEM).decode(CODIFICACAO)
                 if not dados:
-                    self.conectado = False
+                    if sock is self.cliente:
+                        self.conectado = False
                     break
 
                 self.buffer += dados
@@ -61,8 +82,9 @@ class ClienteRede:
                     with self.trava_mensagens:
                         self.mensagens.append(msg)
             except Exception as e:
-                print(f"Erro na recepção: {e}")
-                self.conectado = False
+                if sock is self.cliente:
+                    print(f"Erro na recepção: {e}")
+                    self.conectado = False
                 break
 
     def coletar_mensagens(self):
